@@ -56,3 +56,40 @@ async function serieDuLivre(titre,auteur){ // noms de séries possibles pour un 
   for(const r of p.l)if(uni(r.t)===t||uni(r.s+' '+r.t).includes(t)){const k=sansArt(r.s);if(!m.has(k))m.set(k,{s:r.s,v:0});m.get(k).v++}
   return[...m.values()].sort((a,b)=>b.v-a.v).slice(0,4).map(x=>x.s);
 }
+// Tous les livres d'un auteur en français : [{t:titre, y:première année, v:nombre d'éditions}], du plus ancien au plus récent
+function bnfTitres(x,nom){
+  const R=[],mots=nom.map(uni).filter(m=>m.length>1);
+  for(const r of x.getElementsByTagNameNS('*','record')){
+    if(r.parentNode.localName!=='recordData')continue;
+    const F={};for(const f of r.children)if(f.localName==='datafield')(F[f.getAttribute('tag')]??=[]).push([...f.children].map(z=>[z.getAttribute('code'),z.textContent.replace(/[\u0080-\u009f]/g,'').trim()]));
+    const v=(f,k)=>f?.find(z=>z[0]===k)?.[1]||'',T=F['200']?.[0];if(!T)continue;
+    const lg=(F['101']?.[0]||[]).filter(z=>z[0]==='a').map(z=>z[1]);if(lg.length!==1||lg[0]!=='fre')continue;
+    const A=[...(F['700']||[]),...(F['701']||[])].filter(f=>{const n=uni(v(f,'b')+v(f,'a'));return mots.every(m=>n.includes(m))&&(!v(f,'4')||f.some(z=>z[0]==='4'&&z[1]==='070'))});if(!A.length)continue;
+    if(T.filter(z=>z[0]==='a').length>1)continue;
+    const h=v(T,'h'),i=v(T,'i'),e=v(T,'e');let t=(h&&i?i:v(T,'a')).replace(/\s*\[.*?\]/g,'').replace(/\s*\((?!s\)).*$/,'').replace(/[.,]\s*(texte français|traduit|traduction|adapté).*$/i,'').replace(/\s*\/.*$/,'').replace(/[\s.:]+$/,'').trim();
+    if(!t||/ ; | suivi de |int[ée]grale|coffret|agenda|cahier|extraits?\b|\bromans\b|\bœuvres\b|\boeuvres\b|trilogie|livre audio/i.test([t,h,e].join(' | '))||mots.every(m=>uni(t).includes(m)))continue;
+    if(/\b(cycle|volume)\s*\d|\bpartie\b|^(une (enquête|aventure)|les (enquêtes|aventures)) d|^(œuvres|romans) /i.test(t+' '+h))continue;
+    if(h&&!i)t+=/^\d/.test(h)?', tome '+h:' '+h;
+    R.push({t,y:+/(19|20)\d\d/.exec((F['210']||F['214']||F['219']||[]).map(f=>v(f,'d')).join(' '))?.[0]||null,a:[v(A[0],'b'),v(A[0],'a')].filter(Boolean).join(' '),d:v(A[0],'f'),l:/roman|nouvelle|thriller|polic/i.test(e)});
+  }
+  return R;
+}
+// même livre malgré « 7 ans » / « sept ans », pluriels et article
+const CH=['','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix'];
+const cleT=t=>uni(t.replace(/\b([1-9]|10)\b/g,m=>CH[m]).replace(/^(le|la|les|l['’])\s*/i,'').replace(/s\b/g,''))||uni(t);
+async function livresAuteur(q,avance){
+  const mots=cqlMots(q).split(' '),cql=`bib.author all "${cqlMots(q)}" and bib.doctype any "a" and bib.language any "fre"`,lis=async d=>{
+    for(let i=0;;i++){const c=new AbortController(),m=setTimeout(()=>c.abort(),45000);
+      try{const f=await fetch(BNF+d+'&query='+encodeURIComponent(cql),{signal:c.signal});if(!f.ok)throw 0;const x=new DOMParser().parseFromString(await f.text(),'text/xml');return{n:+x.getElementsByTagNameNS('*','numberOfRecords')[0]?.textContent||0,l:bnfTitres(x,mots)}}catch(e){if(i)throw e}finally{clearTimeout(m)}}};
+  const p=await lis(1),R=p.l,D=[];for(let d=101;d<=Math.min(p.n,1500);d+=100)D.push(d);
+  let f=1;const tot=D.length+1;avance?.(f,tot);
+  await Promise.all([0,1,2,3].map(async()=>{while(D.length){const d=D.shift();R.push(...(await lis(d)).l);avance?.(++f,tot)}}));
+  const N=new Map();for(const r of R){const k=uni(r.a)+'|'+r.d;if(!N.has(k))N.set(k,[]);N.get(k).push(r)} // homonymes séparés par la date de naissance
+  const G=[...N.values()].sort((a,b)=>b.length-a.length),P=G.filter(l=>l[0].d);
+  for(const l of G)if(!l[0].d){const m=P.find(m=>uni(m[0].a)===uni(l[0].a));m?m.push(...l):P.push(l)}
+  const an=new Date().getFullYear();
+  return P.map(l=>{const m=new Map();for(const r of l){const k=cleT(r.t);if(!m.has(k))m.set(k,{t:r.t,y:r.y,v:0,T:new Map()});const o=m.get(k);o.v++;o.T.set(r.t,(o.T.get(r.t)||0)+1);if(r.y&&(!o.y||r.y<o.y))o.y=r.y}
+    // auteur très réédité : un titre vu une seule fois est souvent un recueil ou une variante, sauf s'il est récent
+    const L=[...m.values()].filter(o=>l.length<250||o.v>1||o.y>=an-3).sort((a,b)=>(a.y||9999)-(b.y||9999)).map(o=>{const V=[...o.T].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);return{t:V[0],y:o.y,v:o.v,al:[...new Map(V.map(x=>[uni(x),x])).values()].filter(x=>uni(x)!==uni(V[0])).slice(0,4)}});
+    return{nom:l[0].a,d:l[0].d,v:l.length,L}}).filter(x=>x.L.length).sort((a,b)=>b.v-a.v).slice(0,5);
+}
