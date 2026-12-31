@@ -1,8 +1,0 @@
-@import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@600&display=swap');
-:root{--bg:light-dark(#fff,#101613);--card:light-dark(#fff,#18201c);--ink:light-dark(#1b2521,#e9efeb);--soft:light-dark(#edf1ee,#222d27);--mut:light-dark(#5a6a62,#a0b0a7);--act:light-dark(#23513f,#9ccbb3);--vu:light-dark(#d5e4db,#2c4a3c);--line:light-dark(#d9e1dc,#2e3a34)}
-h1,h2,.pt,.gr{font-family:"Source Serif 4",Georgia,serif;font-weight:600;letter-spacing:-.01em}h1{font-size:23px}h2{font-size:29px}
-header{background:#23513f;color:#fff;padding-bottom:14px}#bset{color:#fff}#fadd{border:0;background:#fff;color:#1b2521;border-radius:8px}#fadd input::placeholder{color:#5a6a62}#fadd button{background:#e6eee9;color:#23513f;border-radius:6px}
-button,select,input{border-radius:8px}.sub{border-radius:8px}.sub button{border-radius:6px}
-.queue,.sug{gap:0}.ep,.sug article{border-radius:0;border-bottom:1px solid var(--line);padding-block:14px;overflow:visible;padding-inline:0;background:none}.ep{grid-template-columns:92px minmax(0,1fr)}.ep .poster{border-radius:6px;min-height:138px}.ep>div{padding:0 0 0 14px}.ep:first-child,.sug article:first-child{padding-top:0}
-.grid .poster,.coll .vis,.sug .aff{border-radius:6px}.coll .it{border-radius:8px;border-color:var(--line)}.coll [aria-pressed=true]{border-color:var(--act)}
-#nav [aria-current=page] svg{background:none}#nav [aria-current=page]{box-shadow:inset 0 3px var(--act)}
