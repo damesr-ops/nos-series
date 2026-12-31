@@ -76,9 +76,13 @@ dialog::backdrop{background:#1b0a0dbb}
 .sug{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
 .sug article{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-content:start;background:var(--soft);border-radius:12px;padding:12px}
 .sug img{width:104px;border-radius:6px;display:block}.sug article>div{display:grid;gap:6px;align-content:start}.sug .bts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
-.jeux{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
-.jeux article{display:grid;gap:10px;align-content:space-between;background:var(--soft);border-radius:12px;padding:14px;border-inline-start:8px solid var(--c)}
-.jeux h3{font-size:17px;line-height:1.25}.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{flex:1 1 auto;padding:0 10px}.seg [aria-pressed=true]{background:var(--act);color:var(--on);border-color:transparent}
+.coll{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.coll .it{position:relative;display:grid;align-content:start;gap:8px;width:100%;height:100%;text-align:start;padding:10px;border:2px solid var(--line);border-radius:12px;font-weight:400}
+.coll .vis{display:grid;grid-template:100%/100%;place-items:center;aspect-ratio:4/5;background:#fff;border-radius:8px;overflow:hidden;color:#2a0a10;text-align:center;font-weight:700}
+.coll img{width:100%;height:100%;object-fit:contain;display:block}
+.coll .it b{line-height:1.25}.coll .st{font-weight:700;color:var(--mut)}
+.coll [aria-pressed=true]{border-color:var(--act);background:var(--soft)}.coll [aria-pressed=true] .st{color:var(--act)}
+.coll [aria-pressed=true]::after{content:'✓';position:absolute;top:4px;right:4px;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:var(--act);color:var(--on);font-weight:700}
 .tr{display:grid;gap:2px}.tr .link{justify-self:start;padding:0;font-size:14px;text-align:start}
 .tits{display:grid}.tits>div{border-top:1px solid var(--line);padding-block:8px}.tits summary{cursor:pointer;color:var(--act);padding-block:8px}
 .res{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;text-align:start;padding:8px;font-weight:400;width:100%}
@@ -95,24 +99,27 @@ a{color:var(--act)}
 <div id="net" hidden><p class="in" id="netp"></p></div>
 <main class="in" id="view"><p class="mut">Chargement de votre liste…</p></main>
 <dialog id="dlg"><div id="dc"></div></dialog>
-<footer class="in mut">Données des séries : <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA). Traduction automatique : <a href="https://mymemory.translated.net" target="_blank" rel="noopener">MyMemory</a>. Votre liste reste sur cet appareil.</footer>
+<footer class="in mut">Données des séries : <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA). Traduction automatique : <a href="https://mymemory.translated.net" target="_blank" rel="noopener">MyMemory</a>. Jeux et amiibo : images Nintendo.</footer>
 <div id="toast" role="status" hidden></div>
 <script src="catalogue.js"></script>
 <script src="jeux.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const TABS=[['soir','À regarder'],['news','Nouveautés'],['serie','Séries'],['film','Films'],['idees','Suggestions'],['jeux','Jeux']];
+const TABS=[['soir','À regarder'],['news','Nouveautés'],['serie','Séries'],['film','Films'],['idees','Suggestions'],['jeux','Jeux'],['amiibo','Amiibo']];
 const st={tab:'soir',who:'',flt:'',open:null,found:null};
 const P='suivi/',subs=new Set();
 const lire=p=>{try{return JSON.parse(localStorage.getItem(P+p))}catch{return null}};
 const fire=()=>subs.forEach(f=>f());
 const snap=p=>{const d=lire(p);return{id:p.split('/')[1],exists:!!d,data:()=>d}};
 const cles=()=>{const a=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(P+'titles/'))a.push(k.slice(P.length))}return a};
-const ecrire=(p,v)=>localStorage.setItem(P+p,JSON.stringify(v));
-const db={doc:p=>({async set(v){ecrire(p,v);fire()},async update(v){const o=lire(p);if(!o)throw Error('absent');ecrire(p,merge(o,v));fire()},async delete(){localStorage.removeItem(P+p);fire()},onSnapshot(f){const g=()=>f(snap(p));subs.add(g);g()}}),
+const META=(()=>{try{return JSON.parse(localStorage.getItem('suivi-meta'))||{}}catch{return{}}})();
+const noter=(p,t)=>{META[p]=t;localStorage.setItem('suivi-meta',JSON.stringify(META))};
+let plan=()=>{};
+const ecrire=(p,v)=>{localStorage.setItem(P+p,JSON.stringify(v));if(p!=='trad'){noter(p,Date.now());plan()}};
+const db={doc:p=>({async set(v){ecrire(p,v);fire()},async update(v){const o=lire(p);if(!o)throw Error('absent');ecrire(p,merge(o,v));fire()},async delete(){localStorage.removeItem(P+p);noter(p,Date.now());plan();fire()},onSnapshot(f){const g=()=>f(snap(p));subs.add(g);g()}}),
   collection:()=>({onSnapshot(f){const g=()=>f({docs:cles().map(snap)});subs.add(g);g()}})};
-addEventListener('storage',e=>{if(!e.key||e.key.startsWith(P))fire()});
+addEventListener('storage',e=>{if(e.key==='suivi-meta'&&e.newValue)Object.assign(META,JSON.parse(e.newValue));if(!e.key||e.key.startsWith(P))fire()});
 let loaded=false,busy=null,undo=null,toastT;
 const raw=new Map(),pend={},busyW={};let names={a:'Personne 1',b:'Personne 2'};
 const pad=n=>String(n).padStart(2,'0');
@@ -156,14 +163,15 @@ function mark(id,list,on){ // list = [{n,e}]
   const t=get(id),w={},old={};
   for(const x of list){old[x.n]??=[...seen(t,x.n)];w[x.n]??=new Set(seen(t,x.n));on?w[x.n].add(x.e):w[x.n].delete(x.e)}
   save(id,{watched:Object.fromEntries(Object.entries(w).map(([k,v])=>[k,[...v].sort((a,b)=>a-b)])),last:Date.now()});
-  toast(list.length>1?`${list.length} épisodes ${on?'pointés':'retirés'}`:`${t.title} S${list[0].n} É${list[0].e} ${on?'vu':'retiré'}`,()=>save(id,{watched:old}));
+  toast(list.length>1?`${list.length} épisodes ${on?'pointés':'retirés'}`:`${t.title} S${list[0].n} É${list[0].e} ${on?'vu':'retiré'}`,()=>save(id,{watched:old,last:Date.now()}));
 }
 
 // --- affiches
 const PAL=[['#0f5c5a','#ffb7a8','#fff'],['#f7c5cf','#c3142b','#4a0713'],['#273c9c','#8fd0ff','#fff'],['#ffcf3d','#e4572e','#3a1600'],['#5a1846','#ff7f6b','#fff'],['#bfe3dc','#117a65','#06302a'],['#e4572e','#ffd9a0','#2a0a10'],['#2b2b33','#e9455a','#fff']];
 const ART=[c=>`<circle cx="66" cy="42" r="38" fill="${c}"/>`,c=>[0,1,2,3,4].map(i=>`<rect y="${i*17}" width="100" height="${11-i*2}" fill="${c}"/>`).join(''),c=>`<path d="M0 95A95 95 0 0 1 95 0H62A62 62 0 0 0 0 62Z" fill="${c}"/><circle cx="82" cy="70" r="10" fill="${c}"/>`,c=>`<path d="M50 0 100 80H0Z" fill="${c}"/>`,c=>`<path d="M0 18q25-22 50 0t50 0v18q-25 22-50 0t-50 0zM0 60q25-22 50 0t50 0v12q-25 22-50 0t-50 0z" fill="${c}"/>`,c=>`<rect x="14" y="10" width="34" height="74" fill="${c}"/><rect x="58" y="34" width="28" height="50" fill="${c}"/>`];
 const mortes=new Set(); // affiches qui n'ont pas pu être chargées : on garde le dessin
-document.addEventListener('error',e=>{if(e.target.matches?.('.poster img')){mortes.add(e.target.src);e.target.remove()}},true);
+document.addEventListener('error',e=>{if(e.target.matches?.('.coll img')){const i=e.target;mortes.add(i.getAttribute('src'));i.replaceWith(i.closest('.it').querySelector('b').textContent)}
+  if(e.target.matches?.('.poster img')){mortes.add(e.target.src);e.target.remove()}},true);
 const poster=t=>{let h=7;for(const c of String(t.title))h=(h*31+c.charCodeAt(0))>>>0;h=Math.imul(h^h>>>15,2654435761)>>>0;const p=PAL[(h>>>12)%PAL.length];return`<button class="poster" data-a="open" data-id="${esc(t.id)}" aria-label="Ouvrir ${esc(t.title)}" style="--p1:${p[0]};--p3:${p[2]}"><svg viewBox="0 0 100 150" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${ART[(h>>>20)%ART.length](p[1])}<rect y="88" width="100" height="62" fill="${p[0]}"/></svg><span class="pt">${esc(t.title)}</span>${/^https:\/\//.test(t.img||'')&&!mortes.has(t.img)?`<img src="${esc(t.img)}" alt="" loading="lazy" decoding="async">`:''}</button>`};
 const prog=t=>{const n=eps(t).length;return`<div class="prog"><i style="width:${n?nSeen(t)/n*100:0}%"></i></div>`};
 const whoSel=()=>`<select id="fwho" aria-label="Qui regarde">${[['','Tout le monde'],['ens','Ensemble'],['a',names.a],['b',names.b]].map(([v,l])=>`<option value="${v}"${st.who===v?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
@@ -234,16 +242,22 @@ V.idees=L=>{
   const top=Object.entries(P.G).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5).map(e=>e[0]);
   const R=SUG.filter(x=>!ex.has(String(x[0]))).map(x=>({x,s:P.note(x),p:x[6].filter(i=>P.W[i]>0).sort((a,b)=>P.W[b]-P.W[a]).map(i=>A.find(t=>String(tvid(t))===String(i))).filter(Boolean)})).sort((a,b)=>b.s-a.s);
   return`<div class="bar"><h2>Suggestions</h2><div>${whoSel()}</div></div><p class="mut">${top.length?`Vos goûts : ${esc(top.join(', '))}.<br>`:''}Choisissez « Ensemble » ou un prénom pour des idées adaptées. Notez vos séries pour affiner.</p>`+(R.length?`<div class="sug">${R.slice(0,n).map(({x,p})=>`<article>${x[5]?`<img src="${esc(x[5])}" alt="" loading="lazy">`:'<i></i>'}<div><h3>${esc(x[1])}</h3><span class="mut">${esc([x[2],x[3],x[4]].filter(Boolean).join(' · '))}</span>${resume(x[0])}${p.length?`<span class="mut">Parce que vous avez vu ${esc(p.slice(0,2).map(t=>t.title).join(' et '))}</span>`:''}</div><div class="bts"><button class="main" data-a="sug" data-id="${x[0]}">Ajouter</button><button data-a="non" data-id="${x[0]}">Pas intéressé</button></div></article>`).join('')}</div>${R.length>n?'<button data-a="plus">Voir plus de suggestions</button>':''}`:empty('Plus de suggestions','Vous avez fait le tour de la sélection.'))+(non().length?'<p><button class="link" data-a="reset">Réafficher les séries écartées</button></p>':'')};
-// --- jeux
-const LJ=typeof JEUX==='undefined'?[]:JEUX,COUL={z:'#1d7a4c',m:'#d9232e',a:'#e0a100'},SER={m:'Mario',z:'Zelda',a:'Amis de Mario',x:'Autres'},ETJ=[['','À faire'],['c','En cours'],['f','Fini']];
-const jx=()=>{const v=lire('settings/jeux')||{};return{etat:v.etat||{},plus:Array.isArray(v.plus)?v.plus:[]}};
-const setJx=v=>{try{ecrire('settings/jeux',v);fire()}catch{toast('La mémoire du navigateur est pleine ou bloquée.')}};
-V.jeux=()=>{
-  const J=jx(),T=[...LJ,...J.plus],O={c:0,'':1,f:2},an=g=>String(g[4]||'').slice(0,4),avenir=g=>isD(g[4])&&g[4]>today();
-  const S=T.filter(g=>!st.js||g[2]===st.js),M=S.filter(g=>st.je===undefined||st.je==='*'||(J.etat[g[0]]||'')===st.je).sort((a,b)=>O[J.etat[a[0]]||'']-O[J.etat[b[0]]||'']||avenir(a)-avenir(b)),fin=S.filter(g=>J.etat[g[0]]==='f').length,sortis=S.filter(g=>!avenir(g)).length;
-  return`<div class="bar"><h2>Jeux de ${esc(names.b)}</h2><div><select id="fjs" aria-label="Série de jeux">${opt('','Tous les jeux',st.js||'')}${Object.entries(SER).filter(([k])=>T.some(g=>g[2]===k)).map(([k,l])=>opt(k,l,st.js||'')).join('')}</select><select id="fje" aria-label="État du jeu">${opt('*','Tous les états',st.je??'*')}${ETJ.map(([k,l])=>opt(k,l,st.je??'*')).join('')}</select></div></div><p>${fin} fini${fin>1?'s':''} sur ${sortis} sortis</p><div class="prog"><i style="width:${sortis?fin/sortis*100:0}%"></i></div>`
-  +(M.length?`<div class="jeux">${M.map(g=>`<article style="--c:${COUL[g[2]]||'#777'}"><div><h3>${esc(g[1])}</h3><span class="mut">${esc([g[3],avenir(g)?'sort le '+fmt(g[4]):an(g)].filter(Boolean).join(' · '))}</span></div>${avenir(g)?'<b>À venir</b>':`<div class="seg" role="group" aria-label="${esc(g[1])}">${ETJ.map(([k,l])=>`<button data-a="jeu" data-id="${esc(g[0])}" data-v="${k}" aria-pressed="${(J.etat[g[0]]||'')===k}">${l}</button>`).join('')}</div>`}${g[2]==='x'?`<button class="link" data-a="jdel" data-id="${esc(g[0])}">Supprimer</button>`:''}</article>`).join('')}</div>`:empty('Aucun jeu ici','Changez les filtres ci-dessus.'))
-  +`<form id="fjeu" class="set"><label>Ajouter un autre jeu<input id="njeu" maxlength="120" required></label><button>Ajouter le jeu</button></form>`};
+// --- collection : jeux et amiibo ; poss = {identifiant:[1 ou 0, heure]}, plus = titres ajoutés à la main
+const LJ=typeof JEUX==='undefined'?[]:JEUX,LA=typeof AMIIBO==='undefined'?[]:AMIIBO,SER={m:'Mario',z:'Zelda',a:'Amis de Mario',x:'Ajoutés à la main'};
+const coll=()=>{const v=lire('settings/coll')||{};return{poss:v.poss||{},plus:v.plus||{}}};
+const setColl=v=>{try{ecrire('settings/coll',v);fire()}catch{toast('La mémoire du navigateur est pleine ou bloquée.')}};
+{const o=lire('settings/jeux');if(o){ // ancienne version : « en cours » ou « fini » veut dire qu'on a le jeu
+  const c=coll();for(const k in o.etat||{}){const i=k==='smg'||k==='smg2'?'smg12':k;c.poss[i]??=[1,Date.now()]}
+  for(const g of o.plus||[])c.plus[g[0]]??=[g[1],'j',Date.now(),0];
+  try{ecrire('settings/coll',c);localStorage.removeItem(P+'settings/jeux')}catch{}}}
+function vueColl(k){
+  const am=k==='a',C=coll(),a=id=>!!C.poss[id]?.[0],T=[...(am?LA:LJ),...Object.entries(C.plus).filter(([,g])=>g[1]===k&&!g[3]).map(([id,g])=>[id,g[0],'x','','',''])],avenir=g=>isD(g[4])&&g[4]>today();
+  const S=T.filter(g=>!st.js||g[2]===st.js),M=S.filter(g=>!st.je||(st.je==='o')===a(g[0])),n=S.filter(g=>a(g[0])).length,un=am?'amiibo':'jeu',ux=am?'amiibo':'jeux';
+  return`<div class="bar"><h2>${am?'Amiibo':'Jeux'} de ${esc(names.b)}</h2><div><select id="fjs" aria-label="Série">${opt('','Toutes les séries',st.js||'')}${Object.entries(SER).filter(([x])=>T.some(g=>g[2]===x)).map(([x,l])=>opt(x,l,st.js||'')).join('')}</select><select id="fje" aria-label="Possession">${opt('','Tout afficher',st.je||'')}${opt('o',"On l'a",st.je||'')}${opt('n','Il manque',st.je||'')}</select></div></div><p><b>${n} sur ${S.length}</b> ${ux} dans la collection. Touchez une image pour l'ajouter ou la retirer.</p><div class="prog"><i style="width:${S.length?n/S.length*100:0}%"></i></div>`
+  +(M.length?`<div class="coll">${M.map(g=>`<div><button class="it" id="c-${esc(g[0])}" data-a="avoir" data-id="${esc(g[0])}" aria-pressed="${a(g[0])}"><span class="vis">${g[5]&&!mortes.has(g[5])?`<img src="${esc(g[5])}" alt="" loading="lazy" decoding="async">`:esc(g[1])}</span><b>${esc(g[1])}</b><span class="mut">${esc([g[3],avenir(g)?'sort le '+fmt(g[4]):String(g[4]||'').slice(0,4)].filter(Boolean).join(' · '))}</span><span class="st">${a(g[0])?"On l'a":'Il manque'}</span></button>${g[2]==='x'?`<button class="link" data-a="jdel" data-id="${esc(g[0])}">Supprimer</button>`:''}</div>`).join('')}</div>`:empty('Rien à afficher','Changez les filtres ci-dessus.'))
+  +`<form id="fjeu" data-k="${k}" class="set"><label>Ajouter un autre ${un}<input id="njeu" maxlength="120" required></label><button>Ajouter à la collection</button></form>`;
+}
+V.jeux=()=>vueColl('j');V.amiibo=()=>vueColl('a');
 // titres et résumés d'épisodes : lus à la demande, gardés en mémoire le temps de la visite
 const EPI=new Map();
 const titres=(t,s)=>{
@@ -344,7 +358,7 @@ async function check(list,auto){
 // --- sauvegarde
 const jours=()=>{const d=+localStorage.getItem('suivi-sauve');return d?Math.floor((Date.now()-d)/864e5):null};
 function sauver(){
-  const f=new File([JSON.stringify({app:'suivi',version:1,date:today(),names,non:non(),jeux:jx(),titles:Object.fromEntries(all().map(({id,...d})=>[id,d]))})],`series-${today()}.json`,{type:'application/json'});
+  const f=new File([JSON.stringify({app:'suivi',version:1,date:today(),names,non:non(),coll:coll(),titles:Object.fromEntries(all().map(({id,...d})=>[id,d]))})],`series-${today()}.json`,{type:'application/json'});
   const ok=()=>{try{localStorage.setItem('suivi-sauve',Date.now())}catch{}toast('Sauvegarde créée')};
   if(/iPhone|iPad|Android/.test(navigator.userAgent)&&navigator.canShare?.({files:[f]}))return navigator.share({files:[f]}).then(ok,()=>{});
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);ok();
@@ -355,11 +369,58 @@ async function importer(file){
   if(!T.length)return toast("Ce fichier n'est pas une sauvegarde de l'appli.");
   try{for(const[k,t]of T)ecrire('titles/'+k,{...t,seasons:(Array.isArray(t.seasons)?t.seasons:[]).map(s=>({n:+s.n,count:Math.min(2000,+s.count||0),start:isD(s.start),dates:Array.isArray(s.dates)?s.dates.map(isD):[]})),watched:Object.fromEntries(Object.entries(t.watched||{}).map(([n,e])=>[+n,(Array.isArray(e)?e:[]).map(Number)]))});
     if(Array.isArray(j.non))ecrire('settings/non',j.non.filter(Number.isInteger).slice(0,500));
-    if(j.jeux&&typeof j.jeux==='object')ecrire('settings/jeux',{etat:Object.fromEntries(Object.entries(j.jeux.etat||{}).filter(([k,v])=>/^[\w-]{1,40}$/.test(k)&&(v==='c'||v==='f'))),plus:(Array.isArray(j.jeux.plus)?j.jeux.plus:[]).filter(g=>Array.isArray(g)&&/^p\w{1,20}$/.test(g[0])&&typeof g[1]==='string').map(g=>[g[0],g[1].slice(0,120),'x','','']).slice(0,300)});
+    if(j.coll&&typeof j.coll==='object'){const c=coll(),ok=k=>/^[\w-]{1,40}$/.test(k),n=Date.now();for(const[k,v]of Object.entries(j.coll.poss||{}))if(ok(k)&&Array.isArray(v))c.poss[k]=[v[0]?1:0,n];for(const[k,g]of Object.entries(j.coll.plus||{}))if(ok(k)&&Array.isArray(g)&&typeof g[0]==='string')c.plus[k]=[g[0].slice(0,120),g[1]==='a'?'a':'j',n,g[3]?1:0];ecrire('settings/coll',c)}
+    if(j.jeux?.etat){const c=coll();for(const k in j.jeux.etat)if(/^[\w-]{1,40}$/.test(k))c.poss[k==='smg'||k==='smg2'?'smg12':k]=[1,Date.now()];ecrire('settings/coll',c)}
     if(j.names)ecrire('settings/names',{a:String(j.names.a).slice(0,30),b:String(j.names.b).slice(0,30)})}
   catch(e){fire();return toast('Import incomplet : la mémoire du navigateur est pleine.')}
   close();fire();toast(`${T.length} titres importés`);navigator.storage?.persist?.();check(all().filter(watchable),true);
 }
+
+// --- partage : un fichier commun dans un dépôt GitHub privé ; chaque appareil lit, fusionne, puis écrit
+const cfg=()=>{try{return JSON.parse(localStorage.getItem('suivi-sync'))}catch{return null}};
+let syErr='',syLe=0,syEn=null,syT;
+async function gh(c,chemin,corps){
+  const r=await fetch('https://api.github.com/repos/'+c.r+chemin,{method:corps?'PUT':'GET',cache:'no-store',headers:{Authorization:'Bearer '+c.j,Accept:'application/vnd.github+json'},...(corps?{body:JSON.stringify(corps)}:{})});
+  if(!r.ok)throw{s:r.status};return r.json();
+}
+const b64=t=>{const u=new TextEncoder().encode(t);let o='';for(let i=0;i<u.length;i+=8192)o+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(o)};
+const de64=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+const parId=(a={},b={},i)=>{const o={...a};for(const k in b)if(!o[k]||b[k][i]>=o[k][i])o[k]=b[k];return o};
+function fusion(p,l,d){ // l = ici, d = commun ; à égalité, le commun gagne
+  if(!l)return d;if(!d)return l;
+  const t=Math.max(l.t,d.t),n=l.t>d.t?l:d;
+  if(!l.d||!d.d)return n;
+  if(p==='settings/coll')return{t,d:{poss:parId(l.d.poss,d.d.poss,1),plus:parId(l.d.plus,d.d.plus,2)}};
+  if(p.startsWith('titles/')){const v=(l.d.last||0)>(d.d.last||0)?l.d:d.d;return{t,d:{...n.d,watched:v.watched,seen:v.seen,last:v.last}}}
+  return n;
+}
+const canon=v=>JSON.stringify(v??null,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort((a,b)=>a[0]<b[0]?-1:1)):x);
+const CLE=/^(titles\/[\w-]{1,80}|settings\/(names|non|coll))$/;
+async function sync(c,nouveau=!cfg()){
+  for(let essai=0;;essai++){
+    let f=null;try{f=await gh(c,'/contents/donnees.json')}catch(e){if(e.s!==404)throw e}
+    const D=f?JSON.parse(de64(f.content)).k:{},ici={};
+    for(const p of new Set([...cles(),...Object.keys(META),'settings/names','settings/non','settings/coll']))if(CLE.test(p)){const d=lire(p),t=META[p];if(d||t)ici[p]={t:f&&nouveau?0:t||1,d}}
+    const K={};let envoyer=!f,change=0;
+    for(const p of new Set([...Object.keys(D),...Object.keys(ici)])){if(!CLE.test(p))continue;
+      const x=K[p]=fusion(p,ici[p],D[p]),j=canon(x.d);
+      if(!D[p]||canon(D[p].d)!==j||D[p].t!==x.t)envoyer=true;
+      if(canon(lire(p))!==j){change=1;x.d?localStorage.setItem(P+p,j):localStorage.removeItem(P+p)}
+      META[p]=x.t;
+    }
+    localStorage.setItem('suivi-meta',JSON.stringify(META));if(change)fire();
+    if(!envoyer)return;
+    try{await gh(c,'/contents/donnees.json',{message:'Mise à jour de la liste',content:b64(JSON.stringify({v:1,k:K})),...(f?{sha:f.sha}:{})});return}
+    catch(e){if((e.s!==409&&e.s!==422)||essai>3)throw e;await new Promise(r=>setTimeout(r,300+Math.random()*900))}
+  }
+}
+function synchro(){
+  const c=cfg();if(!c)return Promise.resolve();
+  if(syEn)return syEn;clearTimeout(syT);
+  return syEn=sync(c).then(()=>{syErr='';syLe=Date.now()},e=>{const m=e?.s===401?'Le jeton de partage a expiré ou a été supprimé. Refaites-en un dans GitHub.':e?.s?'Partage refusé par GitHub (erreur '+e.s+').':'Pas de connexion : partage en attente.';if(m!==syErr)toast(m);syErr=m}).finally(()=>syEn=null);
+}
+plan=()=>{if(cfg()){clearTimeout(syT);syT=setTimeout(()=>syEn?syEn.finally(plan):synchro(),2500)}};
+setInterval(()=>{if(!document.hidden)synchro()},60000);
 
 // --- actions
 const A={
@@ -367,13 +428,13 @@ const A={
   open(b){st.found=null;st.ti={};st.open=b.dataset.id;detail();$('dlg').scrollTop=0},
   close,hush(){$('toast').hidden=true},undo(){const u=undo;undo=null;$('toast').hidden=true;u?.()},
   next(b){const x=next(get(b.dataset.id));if(x)mark(b.dataset.id,[x],true)},
-  film(b){const id=b.dataset.id,t=get(id),v=!!t.seen;save(id,{seen:!v,last:Date.now()});toast(t.title+(v?' remis à voir':' vu'),()=>save(id,{seen:v}))},
+  film(b){const id=b.dataset.id,t=get(id),v=!!t.seen;save(id,{seen:!v,last:Date.now()});toast(t.title+(v?' remis à voir':' vu'),()=>save(id,{seen:v,last:Date.now()}))},
   ep(b){const id=st.open,t=get(id),n=+b.dataset.n,e=+b.dataset.e,on=!seen(t,n).includes(e);mark(id,[{n,e}],on);
     const prev=on?out(t).filter(x=>(x.n<n||(x.n===n&&x.e<e))&&!isSeen(t,x)):[];
     if(prev.length){$('toast').innerHTML=`<span>${prev.length} épisode${prev.length>1?'s':''} avant non pointé${prev.length>1?'s':''}</span><button data-a="prev">Pointer aussi</button>`;st.prev=()=>mark(id,prev,true)}},
   prev(){st.prev?.();st.prev=null},
   season(b){const t=get(st.open),n=+b.dataset.n,o=out(t).filter(x=>x.n===n),done=o.every(x=>isSeen(t,x));mark(st.open,done?o:o.filter(x=>!isSeen(t,x)),!done)},
-  cnt(b){const t=get(st.open),n=+b.dataset.n,s=t.seasons.find(s=>s.n===n),v=Math.max(0,(s.count||0)+ +b.dataset.v);save(st.open,{seasons:t.seasons.map(x=>x.n===n?{...x,count:v}:x),watched:{[n]:seen(t,n).filter(e=>e<=v)}})},
+  cnt(b){const t=get(st.open),n=+b.dataset.n,s=t.seasons.find(s=>s.n===n),v=Math.max(0,(s.count||0)+ +b.dataset.v);save(st.open,{seasons:t.seasons.map(x=>x.n===n?{...x,count:v}:x),watched:{[n]:seen(t,n).filter(e=>e<=v)},last:Date.now()})},
   addsea(){const t=get(st.open),n=Math.max(0,...(t.seasons||[]).map(s=>s.n))+1;save(st.open,{seasons:[...(t.seasons||[]),{n,count:1,start:null,dates:[]}],ended:false})},
   drop(){save(st.open,{dropped:!get(st.open).dropped})},
   one(){check([{id:st.open,...get(st.open)}])},check(){check(all().filter(watchable))},
@@ -383,8 +444,17 @@ const A={
   async pick(b){const id=b.dataset.id,q=st.found.q;st.found={wait:b.querySelector('b').textContent};found();try{const c=await fiche(id);if(st.found){st.found={b:c,q};found()}}catch(e){if(st.found){st.found={q,list:[],err:1};found()}}},
   sauver,
   vo(b){const d=b.parentElement,o=b.dataset.o;d.firstElementChild.textContent=o?TRAD[d.dataset.k]||'':d.dataset.en;b.dataset.o=o?'':1;b.textContent=o?'Voir le texte original':'Voir la traduction'},
-  jeu(b){const J=jx(),id=b.dataset.id,av=J.etat[id]||'',v=b.dataset.v;if(av===v)return;const met=x=>{const j=jx();if(x)j.etat[id]=x;else delete j.etat[id];setJx(j)};met(v);toast((LJ.find(g=>g[0]===id)||J.plus.find(g=>g[0]===id))[1]+' : '+ETJ.find(e=>e[0]===v)[1],()=>met(av))},
-  jdel(b){const J=jx(),id=b.dataset.id;setJx({etat:J.etat,plus:J.plus.filter(g=>g[0]!==id)});toast('Jeu supprimé',()=>setJx(J))},
+  avoir(b){const id=b.dataset.id,c=coll(),v=c.poss[id]?.[0]?0:1,met=x=>{const c=coll();c.poss[id]=[x,Date.now()];setColl(c)},n=b.querySelector('b').textContent;met(v);toast(n+(v?' ajouté à la collection':' retiré de la collection'),()=>met(v?0:1))},
+  jdel(b){const id=b.dataset.id,met=x=>{const c=coll(),g=c.plus[id];c.plus[id]=[g[0],g[1],Date.now(),x];setColl(c)};met(1);toast('Titre supprimé',()=>met(0))},
+  async part(b){const v=$('sjet').value.trim();let c;try{c=v.startsWith('NS1.')?JSON.parse(atob(v.slice(4))):{r:$('sdep').value.trim(),j:v}}catch{}
+    if(!c||!/^[\w.-]+\/[\w.-]+$/.test(c.r||'')||!/^[\w-]{20,300}$/.test(c.j||''))return toast('Code ou jeton non valide.');
+    b.disabled=true;b.textContent='Connexion…';
+    try{const d=await gh(c,'');if(!d.private)throw{m:"Ce dépôt est public. Rendez-le privé avant d'activer le partage."};
+      await sync(c);localStorage.setItem('suivi-sync',JSON.stringify(c));syLe=Date.now();syErr='';close();toast('Partage activé : la liste est commune')}
+    catch(e){b.disabled=false;b.textContent='Activer le partage';toast(e.m||(e.s===401?'Jeton refusé par GitHub.':e.s===404?'Dépôt introuvable avec ce jeton.':e.s===403?"Ce jeton n'a pas le droit d'écrire dans le dépôt.":'Connexion impossible. Réessayez.'))}},
+  async code(){const c='NS1.'+btoa(JSON.stringify(cfg()));try{await navigator.clipboard.writeText(c);toast('Code copié. Traitez-le comme un mot de passe.')}catch{$('scode').hidden=false;$('scode').value=c;$('scode').select()}},
+  async syn(){await synchro();toast(syErr||'Liste synchronisée')},
+  stop(b){if(!b.dataset.ok){b.dataset.ok=1;b.textContent="Confirmer l'arrêt sur cet appareil";return}localStorage.removeItem('suivi-sync');close();toast('Partage arrêté sur cet appareil. La liste reste ici.')},
   tout(){const t=get(st.open);mark(st.open,out(t).filter(x=>!isSeen(t,x)),true)},
   async titres(b){const n=b.dataset.n,id=st.open,k=tvid(get(id));st.ti={...st.ti,[n]:!st.ti?.[n]};if(EPI.get(k)==='err')EPI.delete(k);detail();if(st.ti[n]&&!EPI.has(k)){let v;try{v=await api(`/shows/${+k}/episodes`)}catch{v='err'}EPI.set(k,v);if(st.open===id)detail()}},
   async sug(b){const id=+b.dataset.id,x=SUG.find(x=>x[0]===id);st.open=null;st.found={wait:x[1]};found();try{const c=await fiche(id);if(st.found){st.found={b:{...c,title:x[1]},q:x[1]};found()}}catch(e){if(st.found){st.found={q:x[1],list:[],err:1};found()}}},
@@ -397,15 +467,15 @@ const A={
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b)});
 document.addEventListener('change',e=>{const v=e.target.value;switch(e.target.id){case'mty':$('mfilm').hidden=v!=='film';$('mserie').hidden=v==='film';break;case'fimp':if(e.target.files[0])importer(e.target.files[0]);break;case'fwho':st.who=v;render();break;case'fjs':st.js=v;render();break;case'fje':st.je=v;render();break;case'fst':st.flt=v;render();break;case'dwho':save(st.open,{who:v});break;case'drate':save(st.open,{rating:+v||null})}});
 $('fadd').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(q)search(q);else $('q').focus()});
-document.addEventListener('submit',e=>{if(e.target.id!=='fjeu')return;e.preventDefault();const t=$('njeu').value.trim();if(!t)return;const J=jx();st.je=undefined;st.js='';$('njeu').value='';setJx({etat:J.etat,plus:[...J.plus,['p'+Date.now().toString(36),t,'x','','']]});toast(t+' ajouté')});
+document.addEventListener('submit',e=>{if(e.target.id!=='fjeu')return;e.preventDefault();const t=$('njeu').value.trim(),k=e.target.dataset.k;if(!t)return;const c=coll(),id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);st.je='';st.js='';$('njeu').value='';c.plus[id]=[t,k,Date.now(),0];c.poss[id]=[1,Date.now()];setColl(c);toast(t+' ajouté à la collection')});
 $('dlg').addEventListener('cancel',()=>{st.open=null;st.found=null});
-$('bset').addEventListener('click',()=>{st.open=null;st.found=null;const j=jours();$('dc').innerHTML=`<div class="dh"><h2>Réglages</h2><button data-a="close">Fermer</button></div><div class="db"><h3>Qui regarde ?</h3><div class="set"><label>Première personne<input id="na" maxlength="30" value="${esc(names.a)}"></label><label>Deuxième personne<input id="nb" maxlength="30" value="${esc(names.b)}"></label></div><button data-a="snames">Enregistrer les prénoms</button><h3>Sauvegarde</h3><p>Votre liste est enregistrée seulement sur cet appareil. ${j===null?'Aucune sauvegarde pour le moment.':j?`Dernière sauvegarde il y a ${j} jour${j>1?'s':''}.`:"Dernière sauvegarde aujourd'hui."}</p><button class="main" data-a="sauver">Créer une sauvegarde</button><div class="set"><label>Importer une sauvegarde (remplace les titres identiques)<input id="fimp" type="file" accept=".json,application/json" style="padding:9px"></label></div></div>`;openDlg()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!st.found)render();auto()}});
+$('bset').addEventListener('click',()=>{st.open=null;st.found=null;const j=jours();$('dc').innerHTML=`<div class="dh"><h2>Réglages</h2><button data-a="close">Fermer</button></div><div class="db"><h3>Qui regarde ?</h3><div class="set"><label>Première personne<input id="na" maxlength="30" value="${esc(names.a)}"></label><label>Deuxième personne<input id="nb" maxlength="30" value="${esc(names.b)}"></label></div><button data-a="snames">Enregistrer les prénoms</button><h3>Partage entre deux téléphones</h3>${cfg()?`<p>${esc(syErr||'Actif'+(syLe?', synchronisé à '+new Date(syLe).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'')+'.')}</p><div class="bar"><button class="main" data-a="syn">Synchroniser</button><button data-a="code">Copier le code pour l'autre téléphone</button></div><textarea id="scode" readonly hidden rows="4" aria-label="Code de partage"></textarea><button class="link" data-a="stop">Arrêter le partage ici</button>`:`<p>Toute la liste (séries, films, jeux, amiibo) devient commune. Sur le deuxième téléphone, collez seulement le code copié depuis le premier.</p><div class="set"><label>Dépôt GitHub privé<input id="sdep" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc((location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]:'compte')+'/nos-series-donnees')}"></label><label>Jeton GitHub ou code de partage<input id="sjet" type="password" autocomplete="off"></label></div><button class="main" data-a="part">Activer le partage</button>`}<h3>Sauvegarde</h3><p>${cfg()?'Une sauvegarde reste utile en cas de problème.':'Votre liste est enregistrée seulement sur cet appareil.'} ${j===null?'Aucune sauvegarde pour le moment.':j?`Dernière sauvegarde il y a ${j} jour${j>1?'s':''}.`:"Dernière sauvegarde aujourd'hui."}</p><button class="main" data-a="sauver">Créer une sauvegarde</button><div class="set"><label>Importer une sauvegarde (remplace les titres identiques)<input id="fimp" type="file" accept=".json,application/json" style="padding:9px"></label></div></div>`;openDlg()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!st.found)render();synchro().then(auto)}});
 const auto=()=>{if(Date.now()-(+localStorage.getItem('suivi-maj')||0)>12*36e5)check(all().filter(watchable),true)};
 try{
   db.collection('titles').onSnapshot(s=>{raw.clear();for(const x of s.docs){const d=x.data();if(d)raw.set(x.id,d)}loaded=true;render()});
   db.doc('settings/names').onSnapshot(s=>{if(s.exists){const d=s.data();names={a:String(d.a||'Personne 1'),b:String(d.b||'Personne 2')};render()}});
-  auto();
+  synchro().then(auto);
   if(raw.size&&(jours()===null||jours()>30))setTimeout(()=>toast('Pensez à créer une sauvegarde dans Réglages'),1500);
 }catch(e){$('net').hidden=false;$('netp').textContent="Le navigateur bloque l'enregistrement. Désactivez la navigation privée."}
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
