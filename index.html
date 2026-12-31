@@ -87,6 +87,7 @@ dialog::backdrop{background:#0a1417a6}
 #toast{position:fixed;left:50%;bottom:calc(var(--bas) + 10px);transform:translateX(-50%);background:#14252b;color:#fff;border:1px solid #ffffff2e;border-radius:14px;padding:6px 8px 6px 16px;display:flex;gap:8px;align-items:center;width:max-content;max-width:calc(100vw - 24px);z-index:5}
 dialog #toast{bottom:calc(16px + env(safe-area-inset-bottom))}
 #toast button{background:none;border:0;color:#a9d8de}
+dialog:has(#toast:not([hidden])) .db{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 .sug{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
 .sug article{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px 14px;align-content:start;background:var(--card);border-radius:16px;padding:12px}
 .sug .aff{width:104px;border-radius:10px;overflow:hidden;align-self:start}.sug .aff .poster{cursor:default}.sug .aff.plein{background:#fff;aspect-ratio:4/5}.sug .aff.plein .poster{aspect-ratio:4/5}.sug .aff.plein img{object-fit:contain;background:#fff}.sug article>div{display:grid;gap:5px;align-content:start}.sug p{font-size:15px;line-height:1.45}.sug .bts{grid-column:1/-1;display:flex;gap:8px;align-self:end}.sug .bts button{flex:1 1 auto;padding:0 8px;font-size:15px}
@@ -113,6 +114,8 @@ a{color:var(--act)}
 .abc button{flex:none;width:44px;padding:0;border:0;background:none;color:var(--act)}.abc button:active{background:var(--vu)}
 .gr{font-size:20px;color:var(--act);scroll-margin-top:66px;margin-bottom:-6px}
 .att{display:grid;gap:8px}.att .res{display:block;padding:10px 14px}.db .seg+p{margin-top:4px}[data-a=close]{flex:none}
+.cast{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding:2px 16px 4px}.cast::-webkit-scrollbar{display:none}.cast button{flex:none;width:92px;border:0;background:none;padding:0;text-align:start;font-weight:400;display:grid;gap:3px;align-content:start;line-height:1.25}.cast b{font-size:14px;margin-top:3px;overflow-wrap:break-word}.cast .mut{font-size:13px;overflow-wrap:break-word}
+.ph{position:relative;display:grid;place-items:center;width:92px;aspect-ratio:4/5;border-radius:12px;overflow:hidden;background:var(--soft);color:var(--mut);font-weight:600;font-size:22px}.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 15%}.dh .ph{flex:none;width:60px;font-size:18px}
 @media(min-width:760px){:root{--bas:0px}dialog{margin:auto;border-radius:22px}#nav{position:static;border:0;background:none;padding:0;margin-top:12px;gap:6px}#nav button{flex:none;height:44px;display:flex;align-items:center;gap:6px;padding:0 14px 0 6px;font-size:16px;border-radius:14px}#nav svg{padding:0 0 0 6px}#nav [aria-current=page]{background:var(--vu)}.sub{justify-self:start}.sub button{padding:0 18px}.bar>div:has(select~select){flex:0 1 auto}.grid{gap:22px 16px}}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:monte .22s ease-out}@keyframes monte{from{transform:translateY(24px);opacity:0}}}
 </style></head><body>
@@ -129,6 +132,7 @@ a{color:var(--act)}
 <script src="catalogue.js"></script>
 <script src="jeux.js"></script>
 <script src="suggestions.js"></script>
+<script src="suites.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -202,6 +206,7 @@ const mortes=new Set(); // affiches qui n'ont pas pu être chargées : on garde 
 document.addEventListener('error',e=>{if(e.target.matches?.('.res img')){mortes.add(e.target.getAttribute('src'));e.target.replaceWith(document.createElement('i'))}
   if(e.target.matches?.('.couv')){mortes.add(e.target.getAttribute('src'));e.target.remove()}
   if(e.target.matches?.('.coll img')){const i=e.target;mortes.add(i.getAttribute('src'));i.insertAdjacentHTML('afterend',dessin({title:i.closest('.it').querySelector('b').textContent}));i.remove()}
+  if(e.target.matches?.('.ph img')){mortes.add(e.target.getAttribute('src'));e.target.remove()}
   if(e.target.matches?.('.poster img')){mortes.add(e.target.src);e.target.remove()}},true);
 const AFF=(()=>{try{return JSON.parse(localStorage.getItem('suivi-aff'))||{}}catch{return{}}})();
 const dessin=(t,tag='span',at='')=>{let h=7;for(const c of String(t.title))h=(h*31+c.charCodeAt(0))>>>0;h=Math.imul(h^h>>>15,2654435761)>>>0;const p=PAL[(h>>>12)%PAL.length],im=t.img||AFF[t.wiki];return`<${tag} class="poster" ${at} style="--p1:${p[0]};--p3:${p[2]}"><svg viewBox="0 0 100 150" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${ART[(h>>>20)%ART.length](p[1])}<rect y="88" width="100" height="62" fill="${p[0]}"/></svg><span class="pt">${esc(t.title)}</span>${/^https:\/\//.test(im||'')&&!mortes.has(im)?`<img src="${esc(im)}" alt="" loading="lazy" decoding="async">`:''}</${tag}>`};
@@ -297,12 +302,98 @@ const ecartes=()=>new Set(non().map(String));
 const rien=empty("Plus de suggestions pour l'instant","Notez vos titres, ou changez de personne ci-dessus.");
 // garde les mieux notés devant, sans enchaîner dix films du même genre
 const varier=R=>{const P=[...R],n={},o=[],m=.1*Math.abs(R[0]?.s||1),v=r=>r.s-(n[r.g[0]]||0)*m;while(P.length){let k=0;for(let i=1;i<P.length;i++)if(v(P[i])>v(P[k]))k=i;const[r]=P.splice(k,1);n[r.g[0]]=(n[r.g[0]]||0)+1;o.push(r)}return o};
-V.idF=L=>{
+// --- la suite : ce qui prolonge un titre déjà vu. Films : case « suivant » de Wikipédia, relue de temps en temps ; séries et dérivés : suites.js
+const NX=(()=>{try{return JSON.parse(localStorage.getItem('suivi-suites'))||{}}catch{return{}}})(),SU=new Map();let suEn=0,suErr=0;
+const DV=typeof DERIVES==='undefined'?[]:[...DERIVES.map(d=>({k:'serie',id:d[0],title:d[1],year:d[2],ch:d[3],genre:d[4],img:d[5]?`https://static.tvmaze.com/uploads/images/medium_portrait/${d[5]}.jpg`:null,x:d[6],par:d[7],mot:d[8]})),
+  ...DERIVES2.map(d=>{const s=SUG.find(s=>s[0]===d[0]);return s&&{k:'serie',id:s[0],title:s[1],year:s[2],ch:s[3],genre:s[4],img:s[5],x:RES[s[0]]||'',par:d[1],mot:d[2]}}).filter(Boolean),
+  ...DERIVESF.map(d=>{const f=FI.find(f=>f[4]===d[0]);return f?{k:'film',id:f[0],title:f[1],year:f[2],genre:f[3],wiki:f[4],x:f[7],par:d[1],mot:d[2]}:d[3]&&{k:'film',id:'film-'+plat(d[3]),title:d[3],year:d[4],genre:d[5],wiki:d[0],x:d[6],par:d[1],mot:d[2]}}).filter(Boolean)];
+const vuT=t=>t.type==='film'?!!t.seen:!t.dropped&&nSeen(t)>0&&nSeen(t)>=out(t).length/2;
+const deja=(x,A)=>A.find(t=>x.k==='serie'?t.type!=='film'&&String(tvid(t))===String(x.id):t.type==='film'&&(t.id===x.id||t.wiki&&t.wiki===x.wiki||plat(t.title)===plat(x.title)));
+const suites=t=>{const c=t.type==='film'?t.wiki:+tvid(t),n=t.type==='film'&&NX[t.id]?.n,R=n?[{k:'film',id:n.id,title:n.title,year:n.year,genre:n.genre,wiki:n.wiki,x:n.synopsis,mot:'Suite de'}]:[];
+  for(const d of DV)if(c&&d.par.includes(c)&&!R.some(x=>x.k===d.k&&(x.id===d.id||x.wiki&&x.wiki===d.wiki||x.k==='film'&&plat(x.title)===plat(d.title))))R.push(d);
+  return R.map(x=>({...x,de:t.title,who:t.who}))};
+const carteS=x=>{SU.set(String(x.id),x);const f=x.year>new Date().getFullYear();return{id:x.id,o:{title:x.title,img:x.img,wiki:x.wiki},t:x.title,m:[x.k==='film'?'Film':'Série',f?'prévu'+(x.k==='film'?'':'e')+' en '+x.year:x.year,x.ch,x.genre].filter(Boolean).join(' · '),x:x.x?`<p>${esc(x.x)}</p>`:'',q:`${x.mot} « ${x.de} »`,b:x.k==='serie'?[['suite','Ajouter','',1]]:f?[['suite','À voir','',1]]:[['suite','À voir','',1],['suite','Déjà vu',1]]}};
+const lien=x=>/^Suite/.test(x.mot)?0:/^(Dér|Pré)/.test(x.mot)?1:2;
+const aSuivre=(L,k)=>{const A=all(),ex=ecartes(),V=new Set();return L.filter(vuT).sort((a,b)=>(b.last||0)-(a.last||0)).flatMap(suites).filter(x=>x.k===k&&!ex.has(String(x.id))&&!deja(x,A)&&!V.has(x.id)&&!V.has(plat(x.title))&&V.add(x.id)&&V.add(plat(x.title))).sort((a,b)=>lien(a)-lien(b))};
+const blocS=R=>{const n=st.nsu||4;return R.length?`<section><h3>La suite de ce que vous avez vu</h3><div class="sug">${R.slice(0,n).map(x=>carte(carteS(x))).join('')}</div>${R.length>n?`<button data-a="plusS">Voir les ${R.length-n} autres</button>`:''}</section><h3>Autres idées</h3>`:''};
+const ensuite=t=>{if(!vuT(t))return'';const A=all(),ex=ecartes(),R=suites(t).map(x=>[x,deja(x,A)]).filter(([x,d])=>d||!ex.has(String(x.id)));
+  return R.length?`<section><h3>À voir ensuite</h3>${R.map(([x,d])=>d?`<button class="res" data-a="open" data-id="${esc(d.id)}" style="display:block;padding:10px 14px"><b>${esc(d.title)}</b><br><span class="mut">Dans votre liste, ${vuT(d)?'déjà vu':d.type==='film'?'à voir':'à voir ou en cours'}</span></button>`:`<div class="sug">${carte(carteS(x))}</div>`).join('')}</section>`:''};
+const wq=async(l,p)=>{const f=await fetch(`https://${l}.wikipedia.org/w/api.php?origin=*&action=query&format=json&formatversion=2&redirects=1&`+new URLSearchParams(p),{signal:AbortSignal.timeout(15000)}),j=f.ok&&await f.json();if(!j||j.error)throw 0;const m={};for(const x of[...j.query?.normalized||[],...j.query?.redirects||[]])m[x.from]=x.to;return{P:(j.query?.pages||[]).filter(p=>!p.missing),v:t=>{for(let i=0;i<3&&m[t];i++)t=m[t];return t}}};
+// --- acteurs : rien n'est gardé, tout est lu à l'ouverture. Séries : TVmaze ; films : Wikipédia
+const CAST=new Map(),PERS=new Map();
+const net=s=>s.replace(/<!--[^]*?-->|<ref[^>]*\/>|<ref[^]*?<\/ref>/g,'').replace(/<[^>]+>/g,'').replace(/\{\{[^{}]*?([^{}|]*)\}\}/g,'$1').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g,'$1').replace(/'{2,}/g,'').replace(/\s+/g,' ').trim();
+const lienW=s=>{const m=/\[\[([^\]|#:]+)(?:\|([^\]]*))?\]\]/.exec(s);return m&&{t:m[1].trim(),l:net(m[2]||m[1].replace(/ \([^)]*\)$/,''))}};
+const texteW=p=>p?.revisions?.[0]?.slots?.main?.content||'',RV={prop:'revisions',rvprop:'content',rvslots:'main'};
+const part=(x,re)=>{const m=re.exec(x);if(!m)return'';const y=x.slice(m.index+m[0].length),f=y.search(/^==[^=]/m);return f<0?y:y.slice(0,f)};
+function distribution(x){
+  const o=[];for(const l of part(x,/^==\s*(?:Distribution|Fiche artistique)[^=\n]*==\s*$/im).split('\n')){const m=/^\*+\s*(.+)/.exec(l),k=m&&lienW(m[1]);if(!k||m[1].indexOf('[[')>14)continue;
+    const c=net(m[1]).replace(/\((?:VF|VQ|V\. ?F|voix)[^)]*\)/gi,''),i=c.search(/\s?:\s/);o.push({n:k.l,fr:k.t,r:i>0?court(c.slice(i).replace(/^[\s:]+/,'').split(/[,;(]/)[0].trim(),40):''})}
+  if(o.length<2){const m=/^[ \t]*\|[ \t]*acteurs?[^=\n]*=([^\n]*(?:\n(?![ \t]*[|}])[^\n]*)*)/m.exec(x);for(const s of m?.[1].match(/\[\[[^\]]+\]\]/g)||[]){const k=lienW(s);if(k&&!o.some(p=>p.fr===k.t))o.push({n:k.l,fr:k.t,r:''})}}
+  return o.slice(0,12)}
+const cleCast=t=>t.type==='film'?t.wiki?'e'+t.wiki:/^film-w\d+$/.test(t.id)?'p'+t.id.slice(6):'':tvid(t)?'s'+tvid(t):'';
+async function portraits(l){try{const f=await wq('fr',{prop:'pageimages',pithumbsize:250,pilimit:50,titles:l.map(a=>a.fr).join('|')});for(const a of l)a.img=f.P.find(p=>p.title===f.v(a.fr))?.thumbnail?.source||null}catch{}}
+async function litCast(k){
+  if(k[0]==='s'){const V=new Set(),l=(await api('/shows/'+(+k.slice(1))+'/cast')).filter(c=>!V.has(c.person.id)&&V.add(c.person.id)).slice(0,15).map(c=>({n:c.person.name,r:c.character?.name||'',img:secure(c.person.image?.medium),tv:c.person.id}));
+    const t=all().find(t=>t.type!=='film'&&String(tvid(t))===k.slice(1))||st.found?.b;if(l.length>4||!t)return l;
+    try{const n=t.title,N=[`${n} (série télévisée, ${t.year})`,n+' (série télévisée)',n],f=await wq('fr',{...RV,titles:N.join('|')});
+      for(const p of N.map(n=>f.P.find(p=>p.title===f.v(n))).filter(p=>/Infobox Série télévisée/i.test(texteW(p)))){const w=distribution(texteW(p));if(w.length>l.length){await portraits(w);for(const a of w){const m=l.find(x=>plat(x.n)===plat(a.n));if(m){a.tv=m.tv;a.img=m.img||a.img}}return w}}}catch{}
+    return l}
+  let q={pageids:k.slice(1)};if(k[0]==='e'){const e=await wq('en',{prop:'langlinks',lllang:'fr',titles:k.slice(1)}),t=e.P[0]?.langlinks?.[0]?.title;if(!t)return[];q={titles:t}}
+  const l=distribution(texteW((await wq('fr',{...RV,...q})).P[0]));if(!l.length)return l;
+  await portraits(l);return l}
+const initiales=n=>n.split(/[\s-]+/).map(x=>x[0]).join('').slice(0,2).toUpperCase();
+const photo=a=>`<span class="ph">${esc(initiales(a.n))}${/^https:/.test(a.img||'')&&!mortes.has(a.img)?`<img src="${esc(a.img)}" alt="" loading="lazy">`:''}</span>`;
+const listeCast=k=>{const c=CAST.get(k);return!c||c==='…'?'<p class="mut">Chargement des acteurs…</p>':!c.length?'<p class="mut">Acteurs non trouvés.</p>':`<div class="cast">${c.map((a,i)=>`<button data-a="acteur" data-id="${esc(k)}" data-n="${i}" aria-label="${esc(a.n+(a.r?', '+a.r:''))}">${photo(a)}<b>${esc(a.n)}</b><span class="mut">${esc(a.r)}</span></button>`).join('')}</div>`};
+const blocCast=k=>k?`<section id="cast" data-k="${esc(k)}"><h3>Acteurs</h3>${listeCast(k)}</section>`:'';
+function casting(){const s=$('cast'),k=s?.dataset.k;if(!k||CAST.has(k))return;CAST.set(k,'…');
+  const fin=l=>{if(l)CAST.set(k,l);else CAST.delete(k);const e=$('cast');if(e?.dataset.k===k)e.innerHTML='<h3>Acteurs</h3>'+(l?listeCast(k):'<p class="mut">Acteurs indisponibles pour le moment.</p>')};
+  litCast(k).then(fin,()=>fin(null))}
+// films d'un acteur, d'après la partie « Filmographie » de sa page
+function filmo(x,tout){
+  const z=tout?x:part(x,/^==\s*Filmographie[^=\n]*==\s*$/im),P=[],o=[],V=new Set();
+  for(const l of z.split('\n')){const t=/^(={3,6})\s*(.*?)\s*=+\s*$/.exec(l);if(t){P.length=Math.max(0,t[1].length-3);P[t[1].length-3]=t[2];continue}
+    if(!/^\*/.test(l)||P.some(h=>h&&/télé|séri|court|clip|doublage|product|réalisa|scénar|publicit|web|théâtre|jeux? vid|document|voix|monteu|compos/i.test(h))||/à la télévision/.test(l))continue;
+    const a=/\b(?:19|20)\d\d\b/.exec(l),q=/''([^]*?)''(?!')/.exec(l),k=q&&lienW(q[1]);if(!a||!k||V.has(k.t))continue;V.add(k.t);o.push({fr:k.t,title:k.l,year:+a[0]})}
+  return o}
+async function litPers(a){
+  const S=(async()=>{let id=a.tv;if(!id)id=(await api('/search/people?q='+encodeURIComponent(a.n))).find(x=>plat(x.person.name)===plat(a.n))?.person.id;if(!id)return[];
+    const V=new Set();return(await api('/people/'+(+id)+'/castcredits?embed=show')).filter(c=>!c.self).map(c=>[c._embedded.show,c._links.character?.name]).filter(([s])=>/Scripted|Animation|Documentary/.test(s.type)&&!V.has(s.id)&&V.add(s.id)).sort((x,y)=>y[0].weight-x[0].weight).map(([s,r])=>({k:'serie',id:s.id,title:s.name,year:an(s),img:secure(s.image?.medium),r:r||''}))})();
+  const F=(async()=>{const N=a.fr?[a.fr]:[a.n,a.n+' (acteur)',a.n+' (actrice)'],f=await wq('fr',{...RV,titles:N.join('|')});let l=[];
+    for(const n of N){const x=texteW(f.P.find(p=>p.title===f.v(n)));l=filmo(x);const d=/Filmographie d(?:e |'|’)[^|\]}\n]+/.exec(part(x,/^==\s*Filmographie[^=\n]*==\s*$/im));if(l.length<5&&d){const y=await wq('fr',{...RV,titles:d[0].trim()});l=filmo(texteW(y.P[0]),1)}if(l.length)break}
+    l=l.sort((x,y)=>y.year-x.year).slice(0,150);
+    for(const x of l)x.k='film';
+    try{for(let i=0;i<l.length;i+=50){const m=l.slice(i,i+50),e=await wq('fr',{prop:'langlinks',lllang:'en',lllimit:500,titles:m.map(x=>x.fr).join('|')});for(const x of m)x.wiki=e.P.find(p=>p.title===e.v(x.fr))?.langlinks?.[0]?.title||null}}catch{}
+    return l})();
+  const[s,f]=await Promise.allSettled([S,F]);return{s:s.value||[],f:f.value||[],err:s.status==='rejected'||f.status==='rejected'}}
+function vueActeur(){
+  const a=st.act,p=PERS.get(a.n),y=$('dlg').scrollTop,A=all(),bloc=(l,h,c)=>{if(!l.length)return'';const n=a['v'+c]?999:9,M=l.map((x,i)=>[x,i,deja(x,A)]).sort((x,y)=>!!y[2]-!!x[2]);
+    return`<section><h3>${h} <span class="mut">${l.length}</span></h3><div class="grid">${M.slice(0,n).map(([x,i,d])=>`<div>${dessin(x,'button',`data-a="credit" data-id="${i}" data-v="${c}" aria-label="Ouvrir ${esc(x.title)}"`)}<p><b>${esc(x.title)}</b><br><span class="mut">${esc([x.year>new Date().getFullYear()?'prévu en '+x.year:x.year,d?vuT(d)?'déjà vu':'dans votre liste':''].filter(Boolean).join(' · '))}</span></p></div>`).join('')}</div>${l.length>n?`<button data-a="credits" data-v="${c}">Voir les ${l.length-n} autres</button>`:''}</section>`};
+  $('dc').innerHTML=`<div class="dh"><div style="display:flex;gap:12px;align-items:center">${photo(a)}<div><h2>${esc(a.n)}</h2>${a.r?`<p>${esc(a.r)}</p>`:''}</div></div><button data-a="retour">Retour</button></div><div class="db">${!p?'<p class="mut">Recherche de ses films et séries…</p>':(p.err?'<p class="mut">Une partie des titres est indisponible pour le moment.</p>':'')+(bloc(p.f,'Films','f')+bloc(p.s,'Séries','s')||'<p>Aucun autre titre trouvé.</p>')}</div>`;
+  $('dlg').scrollTop=y}
+async function chercheSuites(){
+  if(suEn||Date.now()-suErr<6e5)return;
+  const L=all().filter(t=>t.type==='film'&&t.seen&&(t.wiki||/^film-w\d+$/.test(t.id))&&!(NX[t.id]?.t>Date.now()-(NX[t.id]?.n?180:45)*864e5));if(!L.length)return;suEn=1;
+  const q=wq,rv={prop:'revisions',rvprop:'content',rvslots:'main',rvsection:0},suivant=p=>/\[\[([^\]|#]+)/.exec(/^[ \t]*\|[ \t]*suivant[ \t]*=(.*)$/m.exec((p?.revisions?.[0]?.slots?.main?.content||'').replace(/<!--[^]*?-->/g,''))?.[1]||'')?.[1].trim()||null;
+  try{for(let i=0;i<L.length;i+=20){
+    const l=L.slice(i,i+20),a=l.filter(t=>t.wiki),b=l.filter(t=>!t.wiki),S={},F={};let neuf=0;
+    if(a.length){const e=await q('en',{prop:'langlinks',lllang:'fr',lllimit:500,titles:a.map(t=>t.wiki).join('|')}),fr={};for(const t of a)fr[t.id]=e.P.find(p=>p.title===e.v(t.wiki))?.langlinks?.[0]?.title;
+      const n=[...new Set(Object.values(fr).filter(Boolean))];if(n.length){const f=await q('fr',{...rv,titles:n.join('|')});for(const t of a)if(fr[t.id])S[t.id]=suivant(f.P.find(p=>p.title===f.v(fr[t.id])))}}
+    if(b.length){const f=await q('fr',{...rv,pageids:b.map(t=>t.id.slice(6)).join('|')});for(const t of b)S[t.id]=suivant(f.P.find(p=>'film-w'+p.pageid===t.id))}
+    const n=[...new Set(Object.values(S).filter(Boolean))];
+    if(n.length){const f=await q('fr',{prop:'description|langlinks|extracts',lllang:'en',lllimit:50,exintro:1,explaintext:1,exsentences:2,exlimit:20,titles:n.join('|')});
+      for(const t of n){const p=f.P.find(p=>p.title===f.v(t));if(p)F[t]=filmsWiki({query:{pages:[p]}})[0]||null;
+        if(F[t]&&!FI.some(x=>x[0]===F[t].id)&&!deja({k:'film',...F[t]},all()))try{const y=await q('fr',{prop:'extracts',explaintext:1,titles:p.title}),z=/\n==+ ?(?:Synopsis|Résumé|Intrigue|Histoire)[^=\n]*==+\s*(?:=[^\n]*\s*)*([^\n=]{40,})/.exec(y.P[0]?.extract||'');if(z)F[t].synopsis=court(z[1].trim(),260)}catch{}}}
+    for(const t of l){const f=F[S[t.id]]||null;if(f?.id!==NX[t.id]?.n?.id)neuf=1;NX[t.id]={t:Date.now(),n:f}}
+    try{localStorage.setItem('suivi-suites',JSON.stringify(NX))}catch{}
+    if(neuf){render();affLe=0;affiches(Object.values(F).filter(Boolean).map(f=>f.wiki))}
+  }}catch{suErr=Date.now()}finally{suEn=0}
+}
+V.idF=L=>{const Z=st.sg?[]:aSuivre(L,'film'),dz=new Set(Z.flatMap(x=>[x.id,plat(x.title)]));
   const A=all(),P=gouts(L),ex=ecartes(),T=new Set(A.filter(t=>t.type==='film').flatMap(t=>[t.id,plat(t.title)]));
-  const R=FI.filter(f=>!ex.has(f[0])&&!T.has(f[0])&&!T.has(plat(f[1]))).map(f=>({s:P.lettres(f[5],f[6]),id:f[0],o:{title:f[1],wiki:f[4]},t:f[1],m:f[2]+' · '+f[3],x:`<p>${esc(f[7])}</p>`,q:vus(f[6],A,P,memeGout(f[5],P)),b:[['sfilm','À voir','',1],['sfilm','Déjà vu',1]],g:f[3].split(', ')})).sort((a,b)=>b.s-a.s);
+  const R=FI.filter(f=>!ex.has(f[0])&&!T.has(f[0])&&!T.has(plat(f[1]))&&!dz.has(f[0])&&!dz.has(plat(f[1]))).map(f=>({s:P.lettres(f[5],f[6]),id:f[0],o:{title:f[1],wiki:f[4]},t:f[1],m:f[2]+' · '+f[3],x:`<p>${esc(f[7])}</p>`,q:vus(f[6],A,P,memeGout(f[5],P)),b:[['sfilm','À voir','',1],['sfilm','Déjà vu',1]],g:f[3].split(', ')})).sort((a,b)=>b.s-a.s);
   const C={};for(const f of FI)for(const g of f[3].split(', '))C[g]=1;const N=Object.keys(C).sort(cmp);if(!C[st.sg])st.sg='';
   const M=st.sg?R.filter(r=>r.g.includes(st.sg)):varier(R);
-  return`<div class="bar"><h2>Films à découvrir</h2><div>${whoSel()}<select id="fsg" aria-label="Genre">${opt('','Tous les genres',st.sg)}${N.map(g=>opt(g,g,st.sg)).join('')}</select></div></div><p class="mut">Choisis selon vos séries, vos films et vos livres. Touchez « Déjà vu » pour remplir vite votre liste.</p>`+(cartes(M,st.nsug||12)||(st.sg?empty('Plus de suggestions dans ce genre','Choisissez un autre genre ci-dessus.'):rien));
+  return`<div class="bar"><h2>Films à découvrir</h2><div>${whoSel()}<select id="fsg" aria-label="Genre">${opt('','Tous les genres',st.sg)}${N.map(g=>opt(g,g,st.sg)).join('')}</select></div></div><p class="mut">Choisis selon vos séries, vos films et vos livres. Touchez « Déjà vu » pour remplir vite votre liste.</p>`+blocS(Z)+(cartes(M,st.nsug||12)||(st.sg?empty('Plus de suggestions dans ce genre','Choisissez un autre genre ci-dessus.'):rien));
 };
 // livres : d'abord les auteurs les plus présents dans la liste (Open Library), puis le choix commun
 const OLC=(()=>{try{return JSON.parse(localStorage.getItem('suivi-ol'))||{}}catch{return{}}})(),OLM=new Map();let olEn=0,olErr=0;
@@ -325,10 +416,10 @@ V.idL=L=>{
   const R2=LI.filter(l=>libre(l[0],l[1])&&!pris.has(plat(l[1]))).map(l=>({s:P.lettres(l[5],l[6]),id:l[0],o:{title:l[1],img:couvOL(l[4])},t:l[1],m:l[2]+' · '+l[3],x:`<p>${esc(l[7])}</p>`,q:vus(l[6],A,P,memeGout(l[5],P)),b:bt})).sort((a,b)=>b.s-a.s);
   return`<div class="bar"><h2>Livres à découvrir</h2><div>${whoSel()}</div></div>`+(R1.length?`<h3>Du même auteur</h3><div class="sug">${R1.slice(0,st.naut||6).map(carte).join('')}</div>${R1.length>(st.naut||6)?'<button data-a="plusaut">Voir plus de ces auteurs</button>':''}`:'')+`<h3>Selon vos livres et vos séries</h3>`+(cartes(R2,n)||rien);
 };
-V.idees=L=>{
+V.idees=L=>{const Z=aSuivre(L,'serie'),dz=new Set(Z.map(x=>x.id));
   const A=all(),ex=new Set([...A.map(t=>String(tvid(t))),...ecartes()]),P=gouts(L),top=Object.entries(P.G).filter(e=>e[1]>0&&TH[e[0]]).sort((a,b)=>b[1]-a[1]).slice(0,5).map(e=>e[0]);
-  const R=SUG.filter(x=>!ex.has(String(x[0]))).map(x=>({s:P.note(x),id:x[0],o:{title:x[1],img:x[5]},t:x[1],m:[x[2],x[3],x[4]].filter(Boolean).join(' · '),x:resume(x[0]),q:vus(x[6],A,P,''),b:[['sug','Ajouter','',1]]})).sort((a,b)=>b.s-a.s);
-  return`<div class="bar"><h2>Séries à découvrir</h2><div>${whoSel()}</div></div><p class="mut">${top.length?`Vos goûts : ${esc(top.join(', '))}.<br>`:''}Choisissez « Ensemble » ou un prénom pour des idées adaptées. Notez vos séries pour affiner.</p>`+(cartes(R,st.nsug||12)||rien);
+  const R=SUG.filter(x=>!ex.has(String(x[0]))&&!dz.has(x[0])).map(x=>({s:P.note(x),id:x[0],o:{title:x[1],img:x[5]},t:x[1],m:[x[2],x[3],x[4]].filter(Boolean).join(' · '),x:resume(x[0]),q:vus(x[6],A,P,''),b:[['sug','Ajouter','',1]]})).sort((a,b)=>b.s-a.s);
+  return`<div class="bar"><h2>Séries à découvrir</h2><div>${whoSel()}</div></div><p class="mut">${top.length?`Vos goûts : ${esc(top.join(', '))}.<br>`:''}Choisissez « Ensemble » ou un prénom pour des idées adaptées. Notez vos séries pour affiner.</p>`+blocS(Z)+(cartes(R,st.nsug||12)||rien);
 };
 
 // --- collection : jeux et amiibo ; poss = {identifiant:[1 ou 0, heure]}, plus = titres ajoutés à la main
@@ -473,9 +564,11 @@ function render(){
   if(!loaded)return;
   const f=document.activeElement?.id,nj=$('njeu')?.value,ql=$('qlivre')?.value;
   $('view').innerHTML=`<nav class="sub" aria-label="Dans cette rubrique">${SUBS[st.tab].map(([k,l])=>`<button data-a="sub" data-k="${k}"${vue()===k?' aria-current="page"':''}>${l}</button>`).join('')}</nav>`+V[vue()](all().filter(mine));
-  if(st.tab==='film')affiches([...all().map(t=>!t.img&&t.wiki),...(vue()==='idF'?FI.map(f=>f[4]):[])]);if(vue()==='listeL')guetter();if(vue()==='idL')memeAuteur(auteursTop(livres().filter(b=>mine(b)&&!b.ap)));
+  if(st.tab==='film')chercheSuites();
+  if(st.tab==='film')affiches([...Object.values(NX).map(x=>x.n?.wiki),...DV.map(d=>d.wiki),...all().map(t=>!t.img&&t.wiki),...(vue()==='idF'?FI.map(f=>f[4]):[])]);if(vue()==='listeL')guetter();if(vue()==='idL')memeAuteur(auteursTop(livres().filter(b=>mine(b)&&!b.ap)));
   if(nj&&$('njeu'))$('njeu').value=nj;if(ql&&$('qlivre'))$('qlivre').value=ql;
-  if(st.open){get(st.open)?detail():close()}
+  if(st.act)vueActeur();
+  else if(st.open){get(st.open)?detail():close()}
   else if(st.livre){livre(st.livre)?ficheLivre():close()}
   if(f&&document.activeElement?.id!==f)$(f)?.focus({preventScroll:true});
 }
@@ -484,16 +577,18 @@ function render(){
 const opt=(v,l,c)=>`<option value="${esc(v)}"${String(v)===String(c)?' selected':''}>${esc(l)}</option>`;
 const whoOpts=c=>opt('ens','Ensemble',c)+opt('a',names.a,c)+opt('b',names.b,c);
 function detail(){
+  st.act=null;const cx=document.querySelector('#cast .cast')?.scrollLeft||0,ck=$('cast')?.dataset.k;
   const t={id:st.open,...get(st.open)},film=t.type==='film',y=$('dlg').scrollTop;
   $('dc').innerHTML=`<div class="dh"><div><h2>${esc(t.title)}</h2><p>${esc([film?'Film':'Série',t.year,t.platform,t.genre].filter(Boolean).join(' · '))}</p></div><button data-a="close" id="dclose">Fermer</button></div><div class="db">
   ${t.fr&&t.synopsis?`<p>${esc(t.synopsis)}</p>`:resume(tvid(t)||t.id,t.synopsis)}${t.news?`<p><b>${esc(t.news)}</b> ${src(t)}</p>`:''}
   <div class="set"><label>Qui regarde<select id="dwho">${whoOpts(t.who)}</select></label><label>Note<select id="drate">${opt('','Aucune',t.rating||'')}${[5,4,3,2,1].map(n=>opt(n,n+' sur 5',t.rating)).join('')}</select></label></div>
-  ${film?`${isD(t.release)?`<p>Sortie : ${fmt(t.release)}</p>`:''}<button class="main" data-a="film" data-id="${esc(t.id)}">${t.seen?'Marquer comme non vu':'Film vu'}</button>`:
-  `${next(t)?'<button class="main" data-a="tout">Toute la série vue</button>':''}<p class="mut">Touchez un épisode pour le pointer. En pointillé : pas encore diffusé.</p>${(t.seasons||[]).map(s=>{const w=seen(t,s.n),o=Array.from({length:s.count||0},(_,i)=>i+1).filter(e=>aired(s,e)),done=o.length&&o.every(e=>w.includes(e));return`<div class="sea"><div class="bar"><h3>Saison ${s.n} <span class="mut">${w.length} sur ${s.count||0}${isD(s.start)?', '+fmt(s.start):''}</span></h3><div>${o.length?`<button id="all${s.n}" data-a="season" data-n="${s.n}">${done?'Tout retirer':'Tout vu'}</button>`:''}<button id="less${s.n}" data-a="cnt" data-n="${s.n}" data-v="-1" aria-label="Retirer un épisode à la saison ${s.n}">−</button><button id="more${s.n}" data-a="cnt" data-n="${s.n}" data-v="1" aria-label="Ajouter un épisode à la saison ${s.n}">+</button></div></div><div class="eps">${Array.from({length:s.count||0},(_,i)=>{const e=i+1,d=dateOf(s,e);return`<button id="e${s.n}-${e}" data-a="ep" data-n="${s.n}" data-e="${e}" aria-pressed="${w.includes(e)}" class="${aired(s,e)?'':'fut'}" title="${d?fmt(d):'Épisode '+e}" aria-label="Saison ${s.n} épisode ${e}">${e}</button>`}).join('')}</div>${tvid(t)&&!t.fixed&&s.count?`<button id="ti${s.n}" data-a="titres" data-n="${s.n}" aria-expanded="${!!st.ti?.[s.n]}">${st.ti?.[s.n]?'Masquer les titres':'Titres et résumés des épisodes'}</button>${st.ti?.[s.n]?titres(t,s):''}`:''}</div>`}).join('')}<button data-a="addsea">Ajouter une saison</button>`}
+  ${film?`${isD(t.release)?`<p>Sortie : ${fmt(t.release)}</p>`:''}<button class="main" data-a="film" data-id="${esc(t.id)}">${t.seen?'Marquer comme non vu':'Film vu'}</button>${blocCast(cleCast(t))}`:
+  `${next(t)?'<button class="main" data-a="tout">Toute la série vue</button>':''}${blocCast(cleCast(t))}<p class="mut">Touchez un épisode pour le pointer. En pointillé : pas encore diffusé.</p>${(t.seasons||[]).map(s=>{const w=seen(t,s.n),o=Array.from({length:s.count||0},(_,i)=>i+1).filter(e=>aired(s,e)),done=o.length&&o.every(e=>w.includes(e));return`<div class="sea"><div class="bar"><h3>Saison ${s.n} <span class="mut">${w.length} sur ${s.count||0}${isD(s.start)?', '+fmt(s.start):''}</span></h3><div>${o.length?`<button id="all${s.n}" data-a="season" data-n="${s.n}">${done?'Tout retirer':'Tout vu'}</button>`:''}<button id="less${s.n}" data-a="cnt" data-n="${s.n}" data-v="-1" aria-label="Retirer un épisode à la saison ${s.n}">−</button><button id="more${s.n}" data-a="cnt" data-n="${s.n}" data-v="1" aria-label="Ajouter un épisode à la saison ${s.n}">+</button></div></div><div class="eps">${Array.from({length:s.count||0},(_,i)=>{const e=i+1,d=dateOf(s,e);return`<button id="e${s.n}-${e}" data-a="ep" data-n="${s.n}" data-e="${e}" aria-pressed="${w.includes(e)}" class="${aired(s,e)?'':'fut'}" title="${d?fmt(d):'Épisode '+e}" aria-label="Saison ${s.n} épisode ${e}">${e}</button>`}).join('')}</div>${tvid(t)&&!t.fixed&&s.count?`<button id="ti${s.n}" data-a="titres" data-n="${s.n}" aria-expanded="${!!st.ti?.[s.n]}">${st.ti?.[s.n]?'Masquer les titres':'Titres et résumés des épisodes'}</button>${st.ti?.[s.n]?titres(t,s):''}`:''}</div>`}).join('')}<button data-a="addsea">Ajouter une saison</button>`}
+  ${ensuite(t)}
   <div class="bar"><button data-a="drop">${t.dropped?'Reprendre':'Abandonner'}</button>${!film&&tvid(t)&&!t.fixed?`<button data-a="one"${busy?' disabled':''}>${busy==='check'?'Mise à jour…':'Mettre à jour la fiche'}</button>`:''}<button class="link" data-a="del" id="ddel">Supprimer de la liste</button></div></div>`;
-  if(!$('dlg').open)openDlg();$('dlg').scrollTop=y;trads();
+  if(!$('dlg').open)openDlg();$('dlg').scrollTop=y;trads();casting();if(cx&&ck===$('cast')?.dataset.k){const c=document.querySelector('#cast .cast');if(c)c.scrollLeft=cx}
 }
-function close(){st.open=null;st.livre=null;st.lv=null;st.found=null;st.names=0;if($('dlg').open)$('dlg').close()}
+function close(){st.act=null;st.open=null;st.livre=null;st.lv=null;st.found=null;st.names=0;if($('dlg').open)$('dlg').close()}
 
 // --- TVmaze : 20 appels / 10 s au plus, donc un appel toutes les 550 ms
 let dernier=0;
@@ -521,7 +616,7 @@ async function search(q){
   $('badd').disabled=false;if(st.found)found();
 }
 const WIKI='https://fr.wikipedia.org/w/api.php?origin=*&action=query&format=json&formatversion=2&prop=description%7Clanglinks%7Cextracts&lllang=en&lllimit=50&exintro=1&explaintext=1&exsentences=2&exlimit=20';
-const filmsWiki=j=>(j.query?.pages||[]).sort((a,b)=>a.index-b.index).filter(p=>/\bfilm\b/i.test(p.description||'')&&!/série de films|liste|festival|acteur|actrice|réalisat(eur|rice)|personnage|studio/i.test(p.description)).slice(0,10).map(p=>{const w=p.langlinks?.[0]?.title||null,k=FI.find(f=>f[4]===w),y=+(/\b(?:19|20)\d\d\b/.exec(p.description+' '+p.extract+' '+p.title)||[])[0]||null;return k?{id:k[0],title:k[1],year:k[2],genre:k[3],wiki:w,synopsis:k[7]}:{id:'film-w'+p.pageid,title:p.title.replace(/ \((?:[^)]*film|[^)]*\d{4})[^)]*\)$/i,''),year:y,genre:null,wiki:w,synopsis:court(p.extract||'',400)||null}});
+const filmsWiki=j=>(j.query?.pages||[]).sort((a,b)=>a.index-b.index).filter(p=>/\bfilm\b/i.test(p.description||'')&&!/série de films|liste|festival|acteur|actrice|réalisat(eur|rice)|personnage|studio/i.test(p.description)).slice(0,10).map(p=>{const w=p.langlinks?.[0]?.title||null,k=FI.find(f=>w&&f[4]===w||plat(f[1])===plat(p.title.replace(/ \([^)]*\)$/,''))),y=+(/\b(?:19|20)\d\d\b/.exec(p.description+' '+p.extract+' '+p.title)||[])[0]||null;return k?{id:k[0],title:k[1],year:k[2],genre:k[3],wiki:w,synopsis:k[7]}:{id:'film-w'+p.pageid,title:p.title.replace(/ \((?:[^)]*film|[^)]*\d{4})[^)]*\)$/i,''),year:y,genre:null,wiki:w,synopsis:court(p.extract||'',400)||null}});
 async function chercheFilm(q){
   st.open=null;st.livre=null;st.lv=null;const moi=st.found={wait:q};found();let l=[],err=0;
   try{const c=new AbortController(),m=setTimeout(()=>c.abort(),15000);let j;
@@ -531,16 +626,17 @@ async function chercheFilm(q){
   if(st.found!==moi)return;st.found={films:l,q,err};found();affLe=0;await affiches(l.map(f=>f.wiki));if(st.found?.films===l)found();
 }
 function found(){
+  st.act=null;
   const f=st.found,H=(h,b)=>`<div class="dh"><h2>${h}</h2><button data-a="close">Fermer</button></div><div class="db">${b}</div>`;
   if(f.wait)$('dc').innerHTML=H('Recherche en cours',`<p>${esc(f.wait)}</p>`);
-  else if(f.film){const x=f.film,d=get(x.id);$('dc').innerHTML=H(esc(x.title),`<p class="mut">${esc(['Film',x.year,x.genre].filter(Boolean).join(' · '))}</p>${AFF[x.wiki]?`<img class="couv" src="${esc(AFF[x.wiki])}" alt="">`:''}${x.synopsis?`<p>${esc(x.synopsis)}</p>`:''}${d?`<p><b>Déjà dans votre liste.</b></p><button class="main" data-a="open" data-id="${esc(x.id)}">Ouvrir la fiche</button>`:`<div class="set"><label>Qui regarde<select id="nwho">${whoOpts(st.who||'ens')}</select></label></div><div class="seg"><button class="main" data-a="addf">À voir</button><button class="main" data-a="addf" data-v="1">Déjà vu</button></div>`}`)}
+  else if(f.film){const x=f.film,d=get(x.id);$('dc').innerHTML=H(esc(x.title),`<p class="mut">${esc(['Film',x.year,x.genre].filter(Boolean).join(' · '))}</p>${AFF[x.wiki]?`<img class="couv" src="${esc(AFF[x.wiki])}" alt="">`:''}${x.synopsis?`<p>${esc(x.synopsis)}</p>`:''}${d?`<p><b>Déjà dans votre liste.</b></p><button class="main" data-a="open" data-id="${esc(x.id)}">Ouvrir la fiche</button>`:`<div class="set"><label>Qui regarde<select id="nwho">${whoOpts(st.who||'ens')}</select></label></div><div class="seg"><button class="main" data-a="addf">À voir</button>${x.year>new Date().getFullYear()?'':'<button class="main" data-a="addf" data-v="1">Déjà vu</button>'}</div>`}${blocCast(cleCast({...x,type:'film'}))}`)}
   else if(f.films)$('dc').innerHTML=H('Résultats',`${f.err?'<p>Wikipédia ne répond pas. Réessayez, ou ajoutez le film à la main.</p>':f.films.length?'<p class="mut">Touchez le bon film.</p>':'<p>Aucun film trouvé. Vérifiez le titre, ou ajoutez-le à la main.</p>'}${f.films.map((x,i)=>`<button class="res" data-a="pickf" data-id="${i}">${AFF[x.wiki]?`<img src="${esc(AFF[x.wiki])}" alt="">`:'<i></i>'}<span><b>${esc(x.title)}</b><br><span class="mut">${x.year||''}</span></span></button>`).join('')}<button data-a="hand">Ajouter un film à la main</button>`);
   else if(f.list)$('dc').innerHTML=H('Résultats',`${f.err?'<p>TVmaze ne répond pas. Vérifiez votre connexion, puis réessayez.</p>':f.list.length?'<p class="mut">Touchez la bonne série.</p>':'<p>Aucune série trouvée. Essayez le titre original, souvent en anglais.</p>'}${f.list.map(b=>`<button class="res" data-a="pick" data-id="${+b.id}">${b.image?.medium?`<img src="${esc(secure(b.image.medium))}" alt="">`:'<i></i>'}<span><b>${esc(b.name)}</b><br><span class="mut">${esc([an(b),chaine(b)].filter(Boolean).join(' · '))}</span></span></button>`).join('')}<button data-a="hand">Ajouter une série à la main</button>`);
   else if(f.b){const b=f.b,dup=all().find(t=>String(tvid(t))===String(b.tv));
-    $('dc').innerHTML=H(esc(b.title),`<p class="mut">${esc(['Série',b.year,b.platform,b.genre].filter(Boolean).join(' · '))}<br>${b.seasons.length} saison${b.seasons.length>1?'s':''}, ${eps(b).length} épisodes</p>${resume(b.tv,b.synopsis)}${b.news?`<p><b>${esc(b.news)}</b></p>`:''}
-    ${dup?`<p><b>Déjà dans votre liste.</b></p><button class="main" data-a="open" data-id="${esc(dup.id)}">Ouvrir la fiche</button>`:`<div class="set"><label>Titre affiché<input id="ntitle" maxlength="150" value="${esc(b.title)}"></label><label>Qui regarde<select id="nwho">${whoOpts('ens')}</select></label><label>Dernier épisode vu<select id="npos">${opt('','Pas commencée','')}${out(b).reverse().map(x=>opt(x.n+'-'+x.e,`S${x.n} É${x.e}`,'')).join('')}</select></label></div><div class="bar"><button class="main" data-a="add">Ajouter à la liste</button>${out(b).length?'<button class="main" data-a="add" data-tout="1">Ajouter, tout vu</button>':''}</div>`}`)}
+    $('dc').innerHTML=H(esc(b.title),`<p class="mut">${esc(['Série',b.year,b.platform,b.genre].filter(Boolean).join(' · '))}<br>${b.seasons.length} saison${b.seasons.length>1?'s':''}, ${eps(b).length} épisodes</p>${b.fr?`<p>${esc(b.synopsis)}</p>`:resume(b.tv,b.synopsis)}${b.news?`<p><b>${esc(b.news)}</b></p>`:''}
+    ${dup?`<p><b>Déjà dans votre liste.</b></p><button class="main" data-a="open" data-id="${esc(dup.id)}">Ouvrir la fiche</button>`:`<div class="set"><label>Titre affiché<input id="ntitle" maxlength="150" value="${esc(b.title)}"></label><label>Qui regarde<select id="nwho">${whoOpts(f.qui||'ens')}</select></label><label>Dernier épisode vu<select id="npos">${opt('','Pas commencée','')}${out(b).reverse().map(x=>opt(x.n+'-'+x.e,`S${x.n} É${x.e}`,'')).join('')}</select></label></div><div class="bar"><button class="main" data-a="add">Ajouter à la liste</button>${out(b).length?'<button class="main" data-a="add" data-tout="1">Ajouter, tout vu</button>':''}</div>`}${blocCast(b.tv?'s'+b.tv:'')}`)}
   else $('dc').innerHTML=H('Ajouter à la main',`<div class="set"><label>Titre<input id="mt" maxlength="150" value="${esc(f.manual)}"></label><label>Type<select id="mty">${opt('film','Film',st.tab)}${opt('serie','Série',st.tab)}</select></label><label>Qui regarde<select id="nwho">${whoOpts('ens')}</select></label></div><div class="set" id="mfilm"${st.tab==='film'?'':' hidden'}><label>Déjà vu<select id="nseen">${opt('','Non','')}${opt(1,'Oui','')}</select></label><label>Date de sortie, si à venir<input id="mrel" type="date"></label></div><div class="set" id="mserie"${st.tab==='film'?' hidden':''}><label>Épisodes par saison (ex. 8, 8, 10)<input id="ms"></label></div><button class="main" data-a="madd">Ajouter à la liste</button>`);
-  if(!$('dlg').open)openDlg();trads();
+  if(!$('dlg').open)openDlg();trads();casting();
 }
 async function create(b,w,pos,sn){
   const watched={};if(pos){const[n,e]=pos.split('-').map(Number);for(const x of out(b))if(x.n<n||(x.n===n&&x.e<=e))(watched[x.n]??=[]).push(x.e)}
@@ -639,7 +735,7 @@ setInterval(()=>{if(!document.hidden)synchro()},60000);
 
 // --- actions
 const A={
-  tab(b){st.tab=b.dataset.k;st.flt='';st.nsug=0;render();scrollTo(0,0)},sub(b){st.sub[st.tab]=b.dataset.k;st.flt='';st.nsug=0;render()},
+  tab(b){st.tab=b.dataset.k;st.flt='';st.nsug=0;st.nsu=0;render();scrollTo(0,0)},sub(b){st.sub[st.tab]=b.dataset.k;st.flt='';st.nsug=0;render()},
   open(b){st.livre=null;st.lv=null;st.found=null;st.ti={};st.open=b.dataset.id;detail();$('dlg').scrollTop=0},
   close,hush(){$('toast').hidden=true},undo(){const u=undo;undo=null;$('toast').hidden=true;u?.()},
   next(b){const x=next(get(b.dataset.id));if(x)mark(b.dataset.id,[x],true)},
@@ -690,6 +786,19 @@ const A={
   async titres(b){const n=b.dataset.n,id=st.open,k=tvid(get(id));st.ti={...st.ti,[n]:!st.ti?.[n]};if(EPI.get(k)==='err')EPI.delete(k);detail();if(st.ti[n]&&!EPI.has(k)){let v;try{v=await api(`/shows/${+k}/episodes`)}catch{v='err'}EPI.set(k,v);if(st.open===id)detail()}},
   async sug(b){const id=+b.dataset.id,x=SUG.find(x=>x[0]===id);st.open=null;st.found={wait:x[1]};found();try{const c=await fiche(id);if(st.found){st.found={b:{...c,title:x[1]},q:x[1]};found()}}catch(e){if(st.found){st.found={q:x[1],list:[],err:1};found()}}},
   non(b){const x=b.dataset.id,id=/^\d+$/.test(x)?+x:x,v=non();db.doc('settings/non').set([...v,id]).then(()=>toast('Suggestion écartée',()=>db.doc('settings/non').set(v)),()=>toast('La mémoire du navigateur est pleine ou bloquée.'))},
+  async acteur(b){const a={...CAST.get(b.dataset.id)?.[+b.dataset.n]};if(!a.n)return;a.y=$('dlg').scrollTop;a.x=document.querySelector('#cast .cast')?.scrollLeft||0;st.act=a;$('dlg').scrollTop=0;vueActeur();$('dlg').scrollTop=0;
+    if(PERS.get(a.n)?.err!==false){PERS.set(a.n,await litPers(a));if(st.act!==a)return;vueActeur()}
+    const p=PERS.get(a.n);if(p){affLe=0;await affiches(p.f.map(x=>x.wiki));if(st.act===a)vueActeur()}},
+  retour(){const a=st.act;st.act=null;st.open?detail():st.found?found():close();$('dlg').scrollTop=a?.y||0;const c=document.querySelector('#cast .cast');if(c)c.scrollLeft=a?.x||0},
+  credits(b){st.act['v'+b.dataset.v]=1;vueActeur()},
+  async credit(b){const a=st.act,x=PERS.get(a.n)?.[b.dataset.v][+b.dataset.id];if(!x)return;const d=deja(x,all());$('dlg').scrollTop=0;if(d)return A.open({dataset:{id:d.id}});
+    st.open=null;if(x.k==='serie'){st.found={q:x.title};return A.pick({dataset:{id:x.id},querySelector:()=>({textContent:x.title})})}
+    const moi=st.found={wait:x.title};found();let f=null;try{const j=await wq('fr',{prop:'description|langlinks|extracts',lllang:'en',lllimit:50,exintro:1,explaintext:1,exsentences:2,titles:x.fr}),p=j.P[0];if(p)f=filmsWiki({query:{pages:[{...p,description:/\bfilm\b/i.test(p.description||'')?p.description:'film'}]}})[0]}catch{}
+    if(st.found!==moi)return;f??={id:'film-'+plat(x.title),title:x.title,year:x.year,genre:null,wiki:x.wiki||null,synopsis:null};st.found={film:{...f,year:f.year||x.year}};found()},
+  plusS(){st.nsu=99;render()},
+  async suite(b){const x=SU.get(b.dataset.id);if(!x)return;const qui=st.who||x.who||'ens';
+    if(x.k==='film')return create({id:x.id,type:'film',title:x.title,year:x.year,genre:x.genre,wiki:x.wiki,synopsis:x.x,fr:true,platform:null,ended:false,manual:true,release:null,news:null,seasons:[]},qui,'',b.dataset.v);
+    st.open=null;st.found={wait:x.title};found();try{const c=await fiche(x.id);if(st.found){st.found={b:{...c,title:x.title,...(x.x?{synopsis:x.x,fr:true}:{})},q:x.title,qui};found()}}catch(e){if(st.found){st.found={q:x.title,list:[],err:1};found()}}},
   plus(){st.nsug=(st.nsug||12)+12;render()},reset(){db.doc('settings/non').set([])},
   add(b){b.disabled=true;create({...st.found.b,title:$('ntitle').value.trim()||st.found.b.title},$('nwho').value,b.dataset.tout?(x=>x.n+'-'+x.e)(out(st.found.b).at(-1)):$('npos').value).finally(()=>b.disabled=false)},
   madd(b){const t=$('mt').value.trim();if(!t)return toast('Indiquez un titre.');const f=$('mty').value==='film';b.disabled=true;create({type:f?'film':'serie',title:t,manual:true,year:null,ended:false,release:f?isD($('mrel').value):null,seasons:f?[]:($('ms').value.match(/\d+/g)||['1']).slice(0,100).map((c,i)=>({n:i+1,count:Math.min(2000,+c),start:null,dates:[]}))},$('nwho').value,'',f&&$('nseen').value).finally(()=>b.disabled=false)},
