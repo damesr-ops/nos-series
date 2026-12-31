@@ -88,6 +88,9 @@ dialog::backdrop{background:#0a1417a6}
 dialog #toast{bottom:calc(16px + env(safe-area-inset-bottom))}
 #toast button{background:none;border:0;color:#a9d8de}
 dialog:has(#toast:not([hidden])) .db{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+.col{background:var(--card);border-radius:16px;padding:14px;margin:12px 0}.colh{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;background:none;border:0;padding:0;text-align:left}.colh .mut{display:block}.colh>:first-child b{font-size:18px}.colh .st{text-align:right;flex:none}
+.jau{height:6px;border-radius:3px;background:var(--soft);margin:10px 0 2px;overflow:hidden}.jau i{display:block;height:100%;background:var(--act)}
+.man{list-style:none;margin:0 0 12px;padding:0}.man li{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;min-height:44px}.man .num{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}.man .link{text-align:left}
 .sug{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
 .sug article{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px 14px;align-content:start;background:var(--card);border-radius:16px;padding:12px}
 .sug .aff{width:104px;border-radius:10px;overflow:hidden;align-self:start}.sug .aff .poster{cursor:default}.sug .aff.plein{background:#fff;aspect-ratio:4/5}.sug .aff.plein .poster{aspect-ratio:4/5}.sug .aff.plein img{object-fit:contain;background:#fff}.sug article>div{display:grid;gap:5px;align-content:start}.sug p{font-size:15px;line-height:1.45}.sug .bts{grid-column:1/-1;display:flex;gap:8px;align-self:end}.sug .bts button{flex:1 1 auto;padding:0 8px;font-size:15px}
@@ -133,12 +136,13 @@ a{color:var(--act)}
 <script src="jeux.js"></script>
 <script src="suggestions.js"></script>
 <script src="suites.js"></script>
+<script src="series-livres.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ICO={'serie':'<rect x="3" y="7" width="18" height="12" rx="2.5"/><path d="m8.5 3 3.5 4 3.5-4"/>','film':'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7.5 5v14M16.5 5v14M3 12h18"/>','jeux':'<rect x="2.5" y="7" width="19" height="10.5" rx="5.2"/><path d="M8 10.3v4M6 12.3h4"/><path d="M15 11.2h.01M17.6 13.4h.01" stroke-width="2.6"/>','amiibo':'<circle cx="12" cy="6.5" r="3.5"/><path d="M7.5 17c0-3.500 1.800-5 4.500-5s4.500 1.500 4.500 5"/><ellipse cx="12" cy="18.700" rx="8" ry="2.300"/>','livres':'<path d="M12 6.500C10 5 7 4.500 3.500 4.800v13.400c3.500-.3 6.500.2 8.500 1.700 2-1.500 5-2 8.500-1.700V4.800C17 4.500 14 5 12 6.500zM12 6.500v13.400"/>'};
 const TABS=[['serie','Séries'],['film','Films'],['jeux','Jeux'],['amiibo','Amiibo'],['livres','Livres']];
-const SUBS={serie:[['soir','À regarder'],['news','Sorties'],['listeS','Liste'],['idees','Suggestions']],film:[['listeF','Notre liste'],['idF','Suggestions']],jeux:[['listeJ','Collection'],['idJ','Suggestions']],amiibo:[['listeA','Collection'],['idA','Suggestions']],livres:[['listeL','Notre liste'],['idL','Suggestions']]};
+const SUBS={serie:[['soir','À regarder'],['news','Sorties'],['listeS','Liste'],['idees','Suggestions']],film:[['listeF','Notre liste'],['idF','Suggestions']],jeux:[['listeJ','Collection'],['idJ','Suggestions']],amiibo:[['listeA','Collection'],['idA','Suggestions']],livres:[['listeL','Notre liste'],['colL','Collections'],['idL','Suggestions']]};
 const vue=()=>st.sub[st.tab]||SUBS[st.tab][0][0];
 const st={tab:'serie',sub:{},who:'',flt:'',open:null,found:null};
 const P='suivi/',subs=new Set();
@@ -510,6 +514,27 @@ V.listeL=()=>{
   +attendus(T)+(TP?`<p><b>${TP} livre${TP>1?'s':''}, dont ${n} lu${n>1?'s':''}</b></p>`:'')
   +(M.length?(L.length>3&&'at'.includes(st.tri)?`<div class="abc" role="group" aria-label="Aller à la lettre">${L.map(k=>`<button data-a="lettre" data-v="${cle(k)}"${k==='?'?' aria-label="Sans auteur"':''}>${k}</button>`).join('')}</div>`:'')+[...G].map(([k,l])=>`${k?`<h3 class="gr" id="gr-${esc(cle(k))}">${k==='?'?'Sans auteur':esc(k)}</h3>`:''}<div class="coll">${l.map(b=>`<div><button class="it" data-a="livre" data-id="${esc(b.id)}"><span class="vis">${couv(b)}</span><b>${esc(b.title)}</b><span class="mut">${esc(b.auteur||'')}</span>${b.ed?`<span class="mut">${esc(b.ed)}</span>`:''}<span class="mut">${b.ap?esc(quand(b))+'<br>':''}${esc(who(b.who))}${b.rating?`, note ${b.rating}/5`:''}</span><span class="st">${ETL.find(e=>e[0]===etatL(b))[1]}</span></button>${etatL(b)==='b'?`<button class="link" data-a="lvite" data-id="${esc(b.id)}">Marquer lu</button>`:''}</div>`).join('')}</div>`).join(''):empty(T.length?'Aucun livre avec ces filtres':'Aucun livre',T.length?'Changez les filtres ci-dessus.':'Cherchez un titre ou un auteur juste au-dessus.'));
 };
+// collections : quels tomes d'une série sont dans la liste (series-livres.js)
+const SE=typeof SERIES==='undefined'?[]:SERIES,nT=n=>String(n).replace('.',',');
+const aLui=(b,s)=>!b.auteur||s[4].split(' ').some(m=>plat(b.auteur).includes(m)),bouts=t=>new Set([t,...t.split(/ \/ | : /)].map(plat));
+function tomes(s,B=livres()){
+  const nom=plat(s[1]),M=B.filter(b=>aLui(b,s)).map(b=>({b,p:bouts(b.title),n:plat(b.title).startsWith(nom)?+(/(?:tome|n°)\s*(\d+)/i.exec(b.title)||[])[1]||0:0}));
+  return s[5].map(e=>{const T=[e[1],...e.slice(3)].map(plat),l=M.filter(m=>m.n?m.n===e[0]:T.some(t=>m.p.has(t)&&(m.b.auteur||t.length>11))).map(m=>m.b);
+    return{n:e[0],t:e[1],y:e[2],b:l.find(b=>b.bib||'cl'.includes(b.etat||'?'))||l[0]||null}}).map(x=>({...x,e:x.b&&(x.b.bib||'cl'.includes(x.b.etat||'?'))?'ok':x.b?.ap||x.y>new Date().getFullYear()?'p':'m'}));
+}
+const mesCol=()=>{const B=livres(),ex=ecartes();return SE.filter(s=>!ex.has('col-'+s[0])).map(s=>({s,l:tomes(s,B)})).map(c=>({...c,ok:c.l.filter(x=>x.e==='ok').length,m:c.l.filter(x=>x.e==='m')})).filter(c=>c.ok).sort((a,b)=>(a.s[2]!=='bd')-(b.s[2]!=='bd')||b.ok-a.ok)};
+V.colL=()=>{
+  const C=mesCol();st.co??=new Set(C.slice(0,1).map(c=>c.s[0]));
+  const ligne=(x,s)=>`<li><span class="num">${nT(x.n)}</span><span><b>${esc(x.t)}</b>${x.y?` <span class="mut">${x.y}</span>`:''}${x.b?'<br><span class="mut">Dans votre liste, à lire</span>':''}</span><button data-a="colplus" data-id="${s[0]}" data-v="${x.n}" aria-label="On a ${esc(x.t)}">On l'a</button></li>`;
+  return`<div class="bar"><h2>Collections</h2></div>`+(C.length?`<p class="mut">Les numéros qui vous manquent, d'après les livres de votre liste.</p>`+C.map(({s,l,ok,m})=>{const o=st.co.has(s[0]),P=l.filter(x=>x.e==='p'),n=l.length-P.length;
+    return`<section class="col" id="col-${s[0]}"><button class="colh" data-a="colo" data-id="${s[0]}" aria-expanded="${o}"><span><b>${esc(s[1])}</b><span class="mut">${esc(s[3])}</span></span><span class="st">${ok} sur ${n}<br>${m.length?`${m.length} manquant${m.length>1?'s':''}`:P.length?'À jour':'Complète'}</span></button><div class="jau"><i style="width:${Math.round(ok/n*100)}%"></i></div>${o?`${m.length?`<h3>Il vous manque</h3><ol class="man">${m.map(x=>ligne(x,s)).join('')}</ol><button data-a="colcop" data-id="${s[0]}">Copier la liste des manquants</button>`:'<p>Vous les avez tous.</p>'}${P.length?`<h3>À paraître</h3><ol class="man">${P.map(x=>`<li><span class="num">${nT(x.n)}</span><span><b>${esc(x.t)}</b>${x.y?` <span class="mut">prévu en ${x.y}</span>`:''}</span></li>`).join('')}</ol>`:''}<h3>Vous avez</h3><ol class="man">${l.filter(x=>x.e==='ok').map(x=>`<li><span class="num">${nT(x.n)}</span><button class="link" data-a="livre" data-id="${esc(x.b.id)}">${esc(x.t)}</button></li>`).join('')}</ol><button class="link" data-a="non" data-id="col-${s[0]}">Ne plus suivre cette collection</button>`:''}</section>`}).join(''):empty('Aucune collection','Ajoutez un livre d’une série, par exemple un Astérix, et les numéros manquants apparaîtront ici.'));
+};
+// couverture d'un tome ajouté depuis une collection : cherchée une fois dans Open Library
+async function couvTome(id,t,s){
+  try{const f=await fetch('https://openlibrary.org/search.json?lang=fr&limit=8&fields=title,author_name,cover_i,editions,editions.title,editions.cover_i,editions.language&q='+encodeURIComponent(t+' '+s[4].split(' ')[0]));if(!f.ok)return;
+    for(const d of(await f.json()).docs){const e=d.editions?.docs?.[0],c=e?.language?.includes('fre')&&plat(e.title).includes(plat(t))&&e.cover_i||plat(d.title)===plat(t)&&d.cover_i;
+      if(c>0&&s[4].split(' ').some(m=>plat((d.author_name||[]).join()).includes(m))){if(livre(id)&&!livre(id).img)majLivre(id,{img:couvOL(c)});return}}}catch{}
+}
 const tete=(h,p)=>`<div class="dh"><div><h2>${esc(h)}</h2>${p?`<p>${esc(p)}</p>`:''}</div><button data-a="close">Fermer</button></div>`;
 const seg=v=>`<div class="seg" role="group" aria-label="État du livre">${ETL.map(([k,l])=>`<button data-a="letat" data-v="${k}" aria-pressed="${k===v}">${l}</button>`).join('')}</div>`;
 function ficheLivre(){
@@ -765,6 +790,12 @@ const A={
   sfilm(b){const f=FI.find(f=>f[0]===b.dataset.id);create({id:f[0],type:'film',title:f[1],year:f[2],genre:f[3],wiki:f[4],synopsis:f[7],fr:true,platform:null,ended:false,manual:true,release:null,news:null,seasons:[]},st.who||'ens','',b.dataset.v)},
   pickf(b){st.found.film=st.found.films[+b.dataset.id];found()},
   addf(b){create({...st.found.film,type:'film',fr:true,platform:null,ended:false,manual:true,release:null,news:null,seasons:[]},$('nwho').value,'',b.dataset.v)},
+  colo(b){const k=b.dataset.id;st.co.has(k)?st.co.delete(k):st.co.add(k);render()},
+  colplus(b){const s=SE.find(s=>s[0]===b.dataset.id),x=tomes(s).find(x=>x.n===+b.dataset.v);if(!x||x.e==='ok')return;
+    if(x.b){const l=x.b;majLivre(l.id,mettre('b'));return toast(x.t+" : on l'a",()=>majLivre(l.id,{etat:l.etat||'',bib:l.bib||0,ap:l.ap||0}))}
+    const id='s'+s[0]+'_'+String(x.n).replace('.','_');if(!setLivre(id,{title:x.t,auteur:s[0]==='asterix'?'Goscinny et Uderzo':s[3],year:x.y||null,img:null,who:'ens',...mettre('b'),rating:null,desc:null,added:Date.now()}))return;
+    couvTome(id,x.t,s);toast(x.t+" : on l'a",()=>{localStorage.removeItem(P+'livres/'+id);noter('livres/'+id,Date.now());plan();fire()})},
+  async colcop(b){const s=SE.find(s=>s[0]===b.dataset.id),m=tomes(s).filter(x=>x.e==='m');try{await navigator.clipboard.writeText(`${s[1]}, il nous manque :\n`+m.map(x=>`n° ${nT(x.n)} ${x.t}`).join('\n'));toast('Liste copiée')}catch{toast("La copie n'a pas marché sur cet appareil.")}},
   plusaut(){st.naut=(st.naut||6)+6;render()},
   ldel(b){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmer la suppression';return}const id=st.livre,o=livre(id);close();localStorage.removeItem(P+'livres/'+id);noter('livres/'+id,Date.now());plan();fire();toast(o.title+' supprimé',()=>setLivre(id,o))},
   ladd(b){const t=$('lti').value.trim();if(!t)return toast('Indiquez un titre.');const x=st.lv.b,id=x?x.ol:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
