@@ -1,5 +1,5 @@
 // Réseau d'abord, copie locale si hors ligne (fichiers de l'appli seulement)
-const C='suivi-15',F=['./','index.html','catalogue.js','jeux.js','suggestions.js','suites.js','series-livres.js','collections.js','manifest.webmanifest','icon-192.png'];
+const C='suivi-16',F=['./','index.html','catalogue.js','jeux.js','suggestions.js','suites.js','series-livres.js','collections.js','manifest.webmanifest','icon-192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 // les versions 10 et avant ne savent pas se recharger seules : on le fait pour elles
 self.addEventListener('activate',e=>e.waitUntil((async()=>{const k=(await caches.keys()).filter(x=>x.startsWith('suivi-')&&x!==C);await Promise.all(k.map(x=>caches.delete(x)));await self.clients.claim();
