@@ -76,6 +76,10 @@ dialog::backdrop{background:#1b0a0dbb}
 .sug{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
 .sug article{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-content:start;background:var(--soft);border-radius:12px;padding:12px}
 .sug img{width:104px;border-radius:6px;display:block}.sug article>div{display:grid;gap:6px;align-content:start}.sug .bts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.jeux{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.jeux article{display:grid;gap:10px;align-content:space-between;background:var(--soft);border-radius:12px;padding:14px;border-inline-start:8px solid var(--c)}
+.jeux h3{font-size:17px;line-height:1.25}.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{flex:1 1 auto;padding:0 10px}.seg [aria-pressed=true]{background:var(--act);color:var(--on);border-color:transparent}
+.tr{display:grid;gap:2px}.tr .link{justify-self:start;padding:0;font-size:14px;text-align:start}
 .tits{display:grid}.tits>div{border-top:1px solid var(--line);padding-block:8px}.tits summary{cursor:pointer;color:var(--act);padding-block:8px}
 .res{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;text-align:start;padding:8px;font-weight:400;width:100%}
 .res img,.res i{width:52px;height:74px;object-fit:cover;border-radius:4px;background:var(--soft)}
@@ -91,13 +95,14 @@ a{color:var(--act)}
 <div id="net" hidden><p class="in" id="netp"></p></div>
 <main class="in" id="view"><p class="mut">Chargement de votre liste…</p></main>
 <dialog id="dlg"><div id="dc"></div></dialog>
-<footer class="in mut">Données des séries : <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA). Votre liste reste sur cet appareil.</footer>
+<footer class="in mut">Données des séries : <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a> (CC BY-SA). Traduction automatique : <a href="https://mymemory.translated.net" target="_blank" rel="noopener">MyMemory</a>. Votre liste reste sur cet appareil.</footer>
 <div id="toast" role="status" hidden></div>
 <script src="catalogue.js"></script>
+<script src="jeux.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const TABS=[['soir','À regarder'],['news','Nouveautés'],['serie','Séries'],['film','Films'],['idees','Suggestions']];
+const TABS=[['soir','À regarder'],['news','Nouveautés'],['serie','Séries'],['film','Films'],['idees','Suggestions'],['jeux','Jeux']];
 const st={tab:'soir',who:'',flt:'',open:null,found:null};
 const P='suivi/',subs=new Set();
 const lire=p=>{try{return JSON.parse(localStorage.getItem(P+p))}catch{return null}};
@@ -193,20 +198,59 @@ film:L=>lib(L,'film','Films',['À voir','À venir','Vu','Abandonné'])
 const SUG=typeof SUGGESTIONS==='undefined'?[]:SUGGESTIONS,RES=typeof RESUMES==='undefined'?{}:RESUMES;
 const texte=h=>new DOMParser().parseFromString(h||'','text/html').body.textContent.trim();
 const court=(x,n=260)=>{if(x.length<=n)return x;const c=x.slice(0,n),i=Math.max(c.lastIndexOf('. '),c.lastIndexOf('! '),c.lastIndexOf('? '));return i>80?c.slice(0,i+1):c.slice(0,c.lastIndexOf(' '))+'…'};
-const resume=(k,en)=>RES[k]?`<p>${esc(RES[k])}</p>`:en?`<p lang="en">${esc(court(en,400))}</p>`:'';
+// traduction automatique (MyMemory, gratuit, limité par jour) : seul le texte du résumé est envoyé ; résultats gardés sur l'appareil
+const TRAD=lire('trad')||{};
+const bloc=(k,en)=>`<div class="tr" data-k="${esc(k)}" data-en="${esc(en)}"><p class="mut">Traduction…</p></div>`;
+const enCours=new Map();
+function traduire(k,en){
+  if(TRAD[k])return Promise.resolve(TRAD[k]);
+  if(!enCours.has(k))enCours.set(k,(async()=>{
+    const c=new AbortController(),m=setTimeout(()=>c.abort(),9000);
+    try{const j=await(await fetch('https://api.mymemory.translated.net/get?langpair=en%7Cfr&q='+encodeURIComponent(en.slice(0,480)),{signal:c.signal})).json(),f=texte(j.responseData?.translatedText);
+      if(+j.responseStatus!==200||j.quotaFinished||!f||/^MYMEMORY WARNING/i.test(f))throw 0;
+      TRAD[k]=f;const l=Object.keys(TRAD);if(l.length>600)delete TRAD[l[0]];try{ecrire('trad',TRAD)}catch{}return f}
+    finally{clearTimeout(m);enCours.delete(k)}})());
+  return enCours.get(k);
+}
+async function afficher(el){
+  if(el.dataset.ok)return;el.dataset.ok=1;const en=el.dataset.en;
+  try{const f=await traduire(el.dataset.k,en);el.innerHTML=`<p>${esc(f)}</p><button class="link" data-a="vo">Voir le texte original</button>`}
+  catch{el.innerHTML=`<p lang="en">${esc(en)}</p><a class="link" href="https://translate.google.com/?sl=en&tl=fr&op=translate&text=${encodeURIComponent(en)}" target="_blank" rel="noopener">Traduire avec Google</a>`}
+}
+const trads=()=>document.querySelectorAll('#dc>.db>.tr').forEach(afficher);
+document.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('.tits details')){(st.lu??={})[d.dataset.k]=d.open;if(d.open)d.querySelectorAll('.tr').forEach(afficher)}},true);
+const resume=(k,en)=>RES[k]?`<p>${esc(RES[k])}</p>`:en?bloc('s'+k,court(en,400)):'';
 const non=()=>{const v=lire('settings/non');return Array.isArray(v)?v:[]};
+// goûts : chaque série vue pèse selon la note et la part regardée ; un abandon pèse contre
+const TH=typeof THEMES==='undefined'?{}:THEMES;
+const poids=t=>t.dropped?-1:(t.rating?[0,-1.5,-.7,.6,1.5,2.2][t.rating]:1)*(.4+.6*nSeen(t)/(eps(t).length||1));
+function gouts(L){
+  const W={};for(const t of L)if(tvid(t)&&t.type!=='film'&&(nSeen(t)||t.dropped))W[tvid(t)]=poids(t);
+  const G={};for(const k in TH){const v=TH[k].reduce((a,i)=>a+(W[i]||0),0);if(v)G[k]=Math.sign(v)*Math.sqrt(Math.abs(v))}
+  return{W,G,note(x){const k=Object.keys(TH).filter(k=>TH[k].includes(x[0]));return k.reduce((a,k)=>a+(G[k]||0),0)/Math.sqrt(k.length||1)+1.2*x[6].reduce((a,i)=>a+(W[i]||0),0)}};
+}
 V.idees=L=>{
-  const ex=new Set([...all().map(t=>String(tvid(t))),...non().map(String)]),par={};
-  for(const t of L)if(!t.dropped&&nSeen(t)&&tvid(t))par[tvid(t)]=t;
-  const R=SUG.filter(x=>!ex.has(String(x[0]))).map(x=>{const p=x[6].map(i=>par[i]).filter(Boolean);return{x,p,s:p.reduce((a,t)=>a+(t.rating?t.rating-2.5:1),0)}}).sort((a,b)=>b.s-a.s),n=st.nsug||12;
-  return`<div class="bar"><h2>Suggestions</h2><div>${whoSel()}</div></div><p class="mut">Des séries proches de celles que vous avez vues. Vos notes comptent dans le classement.</p>`+(R.length?`<div class="sug">${R.slice(0,n).map(({x,p})=>`<article>${x[5]?`<img src="${esc(x[5])}" alt="" loading="lazy">`:'<i></i>'}<div><h3>${esc(x[1])}</h3><span class="mut">${esc([x[2],x[3],x[4]].filter(Boolean).join(' · '))}</span>${resume(x[0])}${p.length?`<span class="mut">Proche de ${esc(p.slice(0,2).map(t=>t.title).join(' et '))}</span>`:''}</div><div class="bts"><button class="main" data-a="sug" data-id="${x[0]}">Ajouter</button><button data-a="non" data-id="${x[0]}">Pas intéressé</button></div></article>`).join('')}</div>${R.length>n?'<button data-a="plus">Voir plus de suggestions</button>':''}`:empty('Plus de suggestions','Vous avez fait le tour de la sélection.'))+(non().length?'<p><button class="link" data-a="reset">Réafficher les séries écartées</button></p>':'')};
+  const A=all(),ex=new Set([...A.map(t=>String(tvid(t))),...non().map(String)]),P=gouts(L),n=st.nsug||12;
+  const top=Object.entries(P.G).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5).map(e=>e[0]);
+  const R=SUG.filter(x=>!ex.has(String(x[0]))).map(x=>({x,s:P.note(x),p:x[6].filter(i=>P.W[i]>0).sort((a,b)=>P.W[b]-P.W[a]).map(i=>A.find(t=>String(tvid(t))===String(i))).filter(Boolean)})).sort((a,b)=>b.s-a.s);
+  return`<div class="bar"><h2>Suggestions</h2><div>${whoSel()}</div></div><p class="mut">${top.length?`Vos goûts : ${esc(top.join(', '))}.<br>`:''}Choisissez « Ensemble » ou un prénom pour des idées adaptées. Notez vos séries pour affiner.</p>`+(R.length?`<div class="sug">${R.slice(0,n).map(({x,p})=>`<article>${x[5]?`<img src="${esc(x[5])}" alt="" loading="lazy">`:'<i></i>'}<div><h3>${esc(x[1])}</h3><span class="mut">${esc([x[2],x[3],x[4]].filter(Boolean).join(' · '))}</span>${resume(x[0])}${p.length?`<span class="mut">Parce que vous avez vu ${esc(p.slice(0,2).map(t=>t.title).join(' et '))}</span>`:''}</div><div class="bts"><button class="main" data-a="sug" data-id="${x[0]}">Ajouter</button><button data-a="non" data-id="${x[0]}">Pas intéressé</button></div></article>`).join('')}</div>${R.length>n?'<button data-a="plus">Voir plus de suggestions</button>':''}`:empty('Plus de suggestions','Vous avez fait le tour de la sélection.'))+(non().length?'<p><button class="link" data-a="reset">Réafficher les séries écartées</button></p>':'')};
+// --- jeux
+const LJ=typeof JEUX==='undefined'?[]:JEUX,COUL={z:'#1d7a4c',m:'#d9232e',a:'#e0a100'},SER={m:'Mario',z:'Zelda',a:'Amis de Mario',x:'Autres'},ETJ=[['','À faire'],['c','En cours'],['f','Fini']];
+const jx=()=>{const v=lire('settings/jeux')||{};return{etat:v.etat||{},plus:Array.isArray(v.plus)?v.plus:[]}};
+const setJx=v=>{try{ecrire('settings/jeux',v);fire()}catch{toast('La mémoire du navigateur est pleine ou bloquée.')}};
+V.jeux=()=>{
+  const J=jx(),T=[...LJ,...J.plus],O={c:0,'':1,f:2},an=g=>String(g[4]||'').slice(0,4),avenir=g=>isD(g[4])&&g[4]>today();
+  const S=T.filter(g=>!st.js||g[2]===st.js),M=S.filter(g=>st.je===undefined||st.je==='*'||(J.etat[g[0]]||'')===st.je).sort((a,b)=>O[J.etat[a[0]]||'']-O[J.etat[b[0]]||'']||avenir(a)-avenir(b)),fin=S.filter(g=>J.etat[g[0]]==='f').length,sortis=S.filter(g=>!avenir(g)).length;
+  return`<div class="bar"><h2>Jeux de ${esc(names.b)}</h2><div><select id="fjs" aria-label="Série de jeux">${opt('','Tous les jeux',st.js||'')}${Object.entries(SER).filter(([k])=>T.some(g=>g[2]===k)).map(([k,l])=>opt(k,l,st.js||'')).join('')}</select><select id="fje" aria-label="État du jeu">${opt('*','Tous les états',st.je??'*')}${ETJ.map(([k,l])=>opt(k,l,st.je??'*')).join('')}</select></div></div><p>${fin} fini${fin>1?'s':''} sur ${sortis} sortis</p><div class="prog"><i style="width:${sortis?fin/sortis*100:0}%"></i></div>`
+  +(M.length?`<div class="jeux">${M.map(g=>`<article style="--c:${COUL[g[2]]||'#777'}"><div><h3>${esc(g[1])}</h3><span class="mut">${esc([g[3],avenir(g)?'sort le '+fmt(g[4]):an(g)].filter(Boolean).join(' · '))}</span></div>${avenir(g)?'<b>À venir</b>':`<div class="seg" role="group" aria-label="${esc(g[1])}">${ETJ.map(([k,l])=>`<button data-a="jeu" data-id="${esc(g[0])}" data-v="${k}" aria-pressed="${(J.etat[g[0]]||'')===k}">${l}</button>`).join('')}</div>`}${g[2]==='x'?`<button class="link" data-a="jdel" data-id="${esc(g[0])}">Supprimer</button>`:''}</article>`).join('')}</div>`:empty('Aucun jeu ici','Changez les filtres ci-dessus.'))
+  +`<form id="fjeu" class="set"><label>Ajouter un autre jeu<input id="njeu" maxlength="120" required></label><button>Ajouter le jeu</button></form>`};
 // titres et résumés d'épisodes : lus à la demande, gardés en mémoire le temps de la visite
 const EPI=new Map();
 const titres=(t,s)=>{
   const c=EPI.get(tvid(t));
   if(!c)return'<p class="mut">Chargement…</p>';if(c==='err')return'<p>TVmaze ne répond pas. Fermez puis rouvrez cette partie pour réessayer.</p>';
   const l=c.filter(e=>e.season===s.n&&e.number);
-  return l.length?`<div class="tits">${l.map(e=>{const x=court(texte(e.summary)),p=x?`<p lang="en">${esc(x)}</p>`:'<p class="mut">Pas de résumé.</p>';return`<div><b>${e.number}. <span lang="en">${esc(e.name||'')}</span></b>${isD(e.airdate)?` <span class="mut">${fmt(e.airdate)}</span>`:''}${seen(t,s.n).includes(e.number)||!x?p:`<details><summary>Lire le résumé</summary>${p}</details>`}</div>`}).join('')}</div>`:'<p class="mut">TVmaze ne liste pas les épisodes de cette saison.</p>'};
+  return l.length?`<div class="tits">${l.map(e=>{const x=court(texte(e.summary)),k='e'+e.id;return`<div><b>${e.number}. <span lang="en">${esc(e.name||'')}</span></b>${isD(e.airdate)?` <span class="mut">${fmt(e.airdate)}</span>`:''}${x?`<details data-k="${k}"${st.lu?.[k]?' open':''}><summary>${seen(t,s.n).includes(e.number)?'Lire le résumé':'Lire le résumé (pas encore vu)'}</summary>${bloc(k,x)}</details>`:'<p class="mut">Pas de résumé.</p>'}</div>`}).join('')}</div>`:'<p class="mut">TVmaze ne liste pas les épisodes de cette saison.</p>'};
 const src=t=>/^https:\/\//.test(t.source||'')?`<a href="${esc(t.source)}" target="_blank" rel="noopener">Source</a>`:'';
 function lib(L,ty,h,S){
   const A=L.filter(t=>(t.type==='film')===(ty==='film')),M=A.filter(t=>!st.flt||state(t)===st.flt);
@@ -217,8 +261,8 @@ const watchable=t=>t.type!=='film'&&!t.dropped&&!t.ended&&!t.fixed&&!!tvid(t);
 function render(){
   $('nav').innerHTML=TABS.map(([k,l])=>`<button data-a="tab" data-k="${k}"${st.tab===k?' aria-current="page"':''}>${l}</button>`).join('');
   if(!loaded)return;
-  const f=document.activeElement?.id;
-  $('view').innerHTML=V[st.tab](all().filter(mine));
+  const f=document.activeElement?.id,nj=$('njeu')?.value;
+  $('view').innerHTML=V[st.tab](all().filter(mine));if(nj&&$('njeu'))$('njeu').value=nj;
   if(st.open){get(st.open)?detail():close()}
   if(f&&document.activeElement?.id!==f)$(f)?.focus({preventScroll:true});
 }
@@ -234,7 +278,7 @@ function detail(){
   ${film?`${isD(t.release)?`<p>Sortie : ${fmt(t.release)}</p>`:''}<button class="main" data-a="film" data-id="${esc(t.id)}">${t.seen?'Marquer comme non vu':'Film vu'}</button>`:
   `${next(t)?'<button class="main" data-a="tout">Toute la série vue</button>':''}<p class="mut">Touchez un épisode pour le pointer. En pointillé : pas encore diffusé.</p>${(t.seasons||[]).map(s=>{const w=seen(t,s.n),o=Array.from({length:s.count||0},(_,i)=>i+1).filter(e=>aired(s,e)),done=o.length&&o.every(e=>w.includes(e));return`<div class="sea"><div class="bar"><h3>Saison ${s.n} <span class="mut">${w.length} sur ${s.count||0}${isD(s.start)?', '+fmt(s.start):''}</span></h3><div>${o.length?`<button id="all${s.n}" data-a="season" data-n="${s.n}">${done?'Tout retirer':'Tout vu'}</button>`:''}<button id="less${s.n}" data-a="cnt" data-n="${s.n}" data-v="-1" aria-label="Retirer un épisode à la saison ${s.n}">−</button><button id="more${s.n}" data-a="cnt" data-n="${s.n}" data-v="1" aria-label="Ajouter un épisode à la saison ${s.n}">+</button></div></div><div class="eps">${Array.from({length:s.count||0},(_,i)=>{const e=i+1,d=dateOf(s,e);return`<button id="e${s.n}-${e}" data-a="ep" data-n="${s.n}" data-e="${e}" aria-pressed="${w.includes(e)}" class="${aired(s,e)?'':'fut'}" title="${d?fmt(d):'Épisode '+e}" aria-label="Saison ${s.n} épisode ${e}">${e}</button>`}).join('')}</div>${tvid(t)&&!t.fixed&&s.count?`<button id="ti${s.n}" data-a="titres" data-n="${s.n}" aria-expanded="${!!st.ti?.[s.n]}">${st.ti?.[s.n]?'Masquer les titres':'Titres et résumés des épisodes'}</button>${st.ti?.[s.n]?titres(t,s):''}`:''}</div>`}).join('')}<button data-a="addsea">Ajouter une saison</button>`}
   <div class="bar"><button data-a="drop">${t.dropped?'Reprendre':'Abandonner'}</button>${!film&&tvid(t)&&!t.fixed?`<button data-a="one"${busy?' disabled':''}>${busy==='check'?'Mise à jour…':'Mettre à jour la fiche'}</button>`:''}<button class="link" data-a="del" id="ddel">Supprimer de la liste</button></div></div>`;
-  if(!$('dlg').open)openDlg();$('dlg').scrollTop=y;
+  if(!$('dlg').open)openDlg();$('dlg').scrollTop=y;trads();
 }
 function close(){st.open=null;st.found=null;st.names=0;if($('dlg').open)$('dlg').close()}
 
@@ -271,7 +315,7 @@ function found(){
     $('dc').innerHTML=H(esc(b.title),`<p class="mut">${esc(['Série',b.year,b.platform,b.genre].filter(Boolean).join(' · '))}<br>${b.seasons.length} saison${b.seasons.length>1?'s':''}, ${eps(b).length} épisodes</p>${resume(b.tv,b.synopsis)}${b.news?`<p><b>${esc(b.news)}</b></p>`:''}
     ${dup?`<p><b>Déjà dans votre liste.</b></p><button class="main" data-a="open" data-id="${esc(dup.id)}">Ouvrir la fiche</button>`:`<div class="set"><label>Titre affiché<input id="ntitle" maxlength="150" value="${esc(b.title)}"></label><label>Qui regarde<select id="nwho">${whoOpts('ens')}</select></label><label>Dernier épisode vu<select id="npos">${opt('','Pas commencée','')}${out(b).reverse().map(x=>opt(x.n+'-'+x.e,`S${x.n} É${x.e}`,'')).join('')}</select></label></div><div class="bar"><button class="main" data-a="add">Ajouter à la liste</button>${out(b).length?'<button class="main" data-a="add" data-tout="1">Ajouter, tout vu</button>':''}</div>`}`)}
   else $('dc').innerHTML=H('Ajouter à la main',`<div class="set"><label>Titre<input id="mt" maxlength="150" value="${esc(f.manual)}"></label><label>Type<select id="mty">${opt('film','Film','')}${opt('serie','Série','')}</select></label><label>Qui regarde<select id="nwho">${whoOpts('ens')}</select></label></div><div class="set" id="mfilm"><label>Déjà vu<select id="nseen">${opt('','Non','')}${opt(1,'Oui','')}</select></label><label>Date de sortie, si à venir<input id="mrel" type="date"></label></div><div class="set" id="mserie" hidden><label>Épisodes par saison (ex. 8, 8, 10)<input id="ms"></label></div><button class="main" data-a="madd">Ajouter à la liste</button>`);
-  if(!$('dlg').open)openDlg();
+  if(!$('dlg').open)openDlg();trads();
 }
 async function create(b,w,pos,sn){
   const watched={};if(pos){const[n,e]=pos.split('-').map(Number);for(const x of out(b))if(x.n<n||(x.n===n&&x.e<=e))(watched[x.n]??=[]).push(x.e)}
@@ -300,7 +344,7 @@ async function check(list,auto){
 // --- sauvegarde
 const jours=()=>{const d=+localStorage.getItem('suivi-sauve');return d?Math.floor((Date.now()-d)/864e5):null};
 function sauver(){
-  const f=new File([JSON.stringify({app:'suivi',version:1,date:today(),names,non:non(),titles:Object.fromEntries(all().map(({id,...d})=>[id,d]))})],`series-${today()}.json`,{type:'application/json'});
+  const f=new File([JSON.stringify({app:'suivi',version:1,date:today(),names,non:non(),jeux:jx(),titles:Object.fromEntries(all().map(({id,...d})=>[id,d]))})],`series-${today()}.json`,{type:'application/json'});
   const ok=()=>{try{localStorage.setItem('suivi-sauve',Date.now())}catch{}toast('Sauvegarde créée')};
   if(/iPhone|iPad|Android/.test(navigator.userAgent)&&navigator.canShare?.({files:[f]}))return navigator.share({files:[f]}).then(ok,()=>{});
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);ok();
@@ -311,6 +355,7 @@ async function importer(file){
   if(!T.length)return toast("Ce fichier n'est pas une sauvegarde de l'appli.");
   try{for(const[k,t]of T)ecrire('titles/'+k,{...t,seasons:(Array.isArray(t.seasons)?t.seasons:[]).map(s=>({n:+s.n,count:Math.min(2000,+s.count||0),start:isD(s.start),dates:Array.isArray(s.dates)?s.dates.map(isD):[]})),watched:Object.fromEntries(Object.entries(t.watched||{}).map(([n,e])=>[+n,(Array.isArray(e)?e:[]).map(Number)]))});
     if(Array.isArray(j.non))ecrire('settings/non',j.non.filter(Number.isInteger).slice(0,500));
+    if(j.jeux&&typeof j.jeux==='object')ecrire('settings/jeux',{etat:Object.fromEntries(Object.entries(j.jeux.etat||{}).filter(([k,v])=>/^[\w-]{1,40}$/.test(k)&&(v==='c'||v==='f'))),plus:(Array.isArray(j.jeux.plus)?j.jeux.plus:[]).filter(g=>Array.isArray(g)&&/^p\w{1,20}$/.test(g[0])&&typeof g[1]==='string').map(g=>[g[0],g[1].slice(0,120),'x','','']).slice(0,300)});
     if(j.names)ecrire('settings/names',{a:String(j.names.a).slice(0,30),b:String(j.names.b).slice(0,30)})}
   catch(e){fire();return toast('Import incomplet : la mémoire du navigateur est pleine.')}
   close();fire();toast(`${T.length} titres importés`);navigator.storage?.persist?.();check(all().filter(watchable),true);
@@ -337,6 +382,9 @@ const A={
   hand(){st.found={manual:st.found?.q||''};found()},
   async pick(b){const id=b.dataset.id,q=st.found.q;st.found={wait:b.querySelector('b').textContent};found();try{const c=await fiche(id);if(st.found){st.found={b:c,q};found()}}catch(e){if(st.found){st.found={q,list:[],err:1};found()}}},
   sauver,
+  vo(b){const d=b.parentElement,o=b.dataset.o;d.firstElementChild.textContent=o?TRAD[d.dataset.k]||'':d.dataset.en;b.dataset.o=o?'':1;b.textContent=o?'Voir le texte original':'Voir la traduction'},
+  jeu(b){const J=jx(),id=b.dataset.id,av=J.etat[id]||'',v=b.dataset.v;if(av===v)return;const met=x=>{const j=jx();if(x)j.etat[id]=x;else delete j.etat[id];setJx(j)};met(v);toast((LJ.find(g=>g[0]===id)||J.plus.find(g=>g[0]===id))[1]+' : '+ETJ.find(e=>e[0]===v)[1],()=>met(av))},
+  jdel(b){const J=jx(),id=b.dataset.id;setJx({etat:J.etat,plus:J.plus.filter(g=>g[0]!==id)});toast('Jeu supprimé',()=>setJx(J))},
   tout(){const t=get(st.open);mark(st.open,out(t).filter(x=>!isSeen(t,x)),true)},
   async titres(b){const n=b.dataset.n,id=st.open,k=tvid(get(id));st.ti={...st.ti,[n]:!st.ti?.[n]};if(EPI.get(k)==='err')EPI.delete(k);detail();if(st.ti[n]&&!EPI.has(k)){let v;try{v=await api(`/shows/${+k}/episodes`)}catch{v='err'}EPI.set(k,v);if(st.open===id)detail()}},
   async sug(b){const id=+b.dataset.id,x=SUG.find(x=>x[0]===id);st.open=null;st.found={wait:x[1]};found();try{const c=await fiche(id);if(st.found){st.found={b:{...c,title:x[1]},q:x[1]};found()}}catch(e){if(st.found){st.found={q:x[1],list:[],err:1};found()}}},
@@ -347,8 +395,9 @@ const A={
   async snames(b){const v={a:$('na').value.trim()||'Personne 1',b:$('nb').value.trim()||'Personne 2'};b.disabled=true;try{await db.doc('settings/names').set(v);names=v;close();render()}catch(e){b.disabled=false;toast('Prénoms non enregistrés.')}}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b)});
-document.addEventListener('change',e=>{const v=e.target.value;switch(e.target.id){case'mty':$('mfilm').hidden=v!=='film';$('mserie').hidden=v==='film';break;case'fimp':if(e.target.files[0])importer(e.target.files[0]);break;case'fwho':st.who=v;render();break;case'fst':st.flt=v;render();break;case'dwho':save(st.open,{who:v});break;case'drate':save(st.open,{rating:+v||null})}});
+document.addEventListener('change',e=>{const v=e.target.value;switch(e.target.id){case'mty':$('mfilm').hidden=v!=='film';$('mserie').hidden=v==='film';break;case'fimp':if(e.target.files[0])importer(e.target.files[0]);break;case'fwho':st.who=v;render();break;case'fjs':st.js=v;render();break;case'fje':st.je=v;render();break;case'fst':st.flt=v;render();break;case'dwho':save(st.open,{who:v});break;case'drate':save(st.open,{rating:+v||null})}});
 $('fadd').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(q)search(q);else $('q').focus()});
+document.addEventListener('submit',e=>{if(e.target.id!=='fjeu')return;e.preventDefault();const t=$('njeu').value.trim();if(!t)return;const J=jx();st.je=undefined;st.js='';$('njeu').value='';setJx({etat:J.etat,plus:[...J.plus,['p'+Date.now().toString(36),t,'x','','']]});toast(t+' ajouté')});
 $('dlg').addEventListener('cancel',()=>{st.open=null;st.found=null});
 $('bset').addEventListener('click',()=>{st.open=null;st.found=null;const j=jours();$('dc').innerHTML=`<div class="dh"><h2>Réglages</h2><button data-a="close">Fermer</button></div><div class="db"><h3>Qui regarde ?</h3><div class="set"><label>Première personne<input id="na" maxlength="30" value="${esc(names.a)}"></label><label>Deuxième personne<input id="nb" maxlength="30" value="${esc(names.b)}"></label></div><button data-a="snames">Enregistrer les prénoms</button><h3>Sauvegarde</h3><p>Votre liste est enregistrée seulement sur cet appareil. ${j===null?'Aucune sauvegarde pour le moment.':j?`Dernière sauvegarde il y a ${j} jour${j>1?'s':''}.`:"Dernière sauvegarde aujourd'hui."}</p><button class="main" data-a="sauver">Créer une sauvegarde</button><div class="set"><label>Importer une sauvegarde (remplace les titres identiques)<input id="fimp" type="file" accept=".json,application/json" style="padding:9px"></label></div></div>`;openDlg()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!st.found)render();auto()}});
