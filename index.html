@@ -88,6 +88,7 @@ dialog::backdrop{background:#0a1417a6}
 dialog #toast{bottom:calc(16px + env(safe-area-inset-bottom))}
 #toast button{background:none;border:0;color:#a9d8de}
 dialog:has(#toast:not([hidden])) .db{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+.tome{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;border:1px dashed var(--line);background:none;color:var(--ink)}.tome[aria-pressed=true]{border:1px solid transparent;background:var(--soft)}.man li:has(>.tome){display:block;padding:3px 0}.man.rep li{grid-template-columns:minmax(0,1fr) auto}.tome .st{font-size:14px}.col details>button,.col>button:not(.colh){margin:6px 6px 0 0}.col .seg{margin:12px 0}.cand p{margin:4px 0}.col summary{min-height:44px;display:flex;align-items:center}
 .col{background:var(--card);border-radius:16px;padding:14px;margin:12px 0}.colh{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;background:none;border:0;padding:0;text-align:left}.colh .mut{display:block}.colh>:first-child b{font-size:18px}.colh .st{text-align:right;flex:none}
 .jau{height:6px;border-radius:3px;background:var(--soft);margin:10px 0 2px;overflow:hidden}.jau i{display:block;height:100%;background:var(--act)}
 .man{list-style:none;margin:0 0 12px;padding:0}.man li{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;min-height:44px}.man .num{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}.man .link{text-align:left}
@@ -137,6 +138,7 @@ a{color:var(--act)}
 <script src="suggestions.js"></script>
 <script src="suites.js"></script>
 <script src="series-livres.js"></script>
+<script src="collections.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -279,7 +281,7 @@ async function afficher(el){
   catch{el.innerHTML=`<p lang="en">${esc(en)}</p><a class="link" href="https://translate.google.com/?sl=en&tl=fr&op=translate&text=${encodeURIComponent(en)}" target="_blank" rel="noopener">Traduire avec Google</a>`}
 }
 const trads=()=>document.querySelectorAll('#dc>.db>.tr').forEach(afficher);
-document.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('.tits details')){(st.lu??={})[d.dataset.k]=d.open;if(d.open)d.querySelectorAll('.tr').forEach(afficher)}},true);
+document.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('.tits details,.col details')){(st.lu??={})[d.dataset.k]=d.open;if(d.open)d.querySelectorAll('.tr').forEach(afficher)}},true);
 const resume=(k,en)=>RES[k]?`<p>${esc(RES[k])}</p>`:en?bloc('s'+k,court(en,400)):'';
 const non=()=>{const v=lire('settings/non');return Array.isArray(v)?v:[]};
 // goûts : chaque série vue pèse selon la note et la part regardée ; un abandon pèse contre
@@ -514,32 +516,69 @@ V.listeL=()=>{
   +attendus(T)+(TP?`<p><b>${TP} livre${TP>1?'s':''}, dont ${n} lu${n>1?'s':''}</b></p>`:'')
   +(M.length?(L.length>3&&'at'.includes(st.tri)?`<div class="abc" role="group" aria-label="Aller à la lettre">${L.map(k=>`<button data-a="lettre" data-v="${cle(k)}"${k==='?'?' aria-label="Sans auteur"':''}>${k}</button>`).join('')}</div>`:'')+[...G].map(([k,l])=>`${k?`<h3 class="gr" id="gr-${esc(cle(k))}">${k==='?'?'Sans auteur':esc(k)}</h3>`:''}<div class="coll">${l.map(b=>`<div><button class="it" data-a="livre" data-id="${esc(b.id)}"><span class="vis">${couv(b)}</span><b>${esc(b.title)}</b><span class="mut">${esc(b.auteur||'')}</span>${b.ed?`<span class="mut">${esc(b.ed)}</span>`:''}<span class="mut">${b.ap?esc(quand(b))+'<br>':''}${esc(who(b.who))}${b.rating?`, note ${b.rating}/5`:''}</span><span class="st">${ETL.find(e=>e[0]===etatL(b))[1]}</span></button>${etatL(b)==='b'?`<button class="link" data-a="lvite" data-id="${esc(b.id)}">Marquer lu</button>`:''}</div>`).join('')}</div>`).join(''):empty(T.length?'Aucun livre avec ces filtres':'Aucun livre',T.length?'Changez les filtres ci-dessus.':'Cherchez un titre ou un auteur juste au-dessus.'));
 };
-// collections : quels tomes d'une série sont dans la liste (series-livres.js)
-const SE=typeof SERIES==='undefined'?[]:SERIES,nT=n=>String(n).replace('.',',');
-const aLui=(b,s)=>!b.auteur||s[4].split(' ').some(m=>plat(b.auteur).includes(m)),bouts=t=>new Set([t,...t.split(/ \/ | : /)].map(plat));
-function tomes(s,B=livres()){
+// collections : séries choisies (collec/<id>) ; tomes d'après series-livres.js ou la BnF (collections.js)
+const SE=typeof SERIES==='undefined'?[]:SERIES,nT=n=>String(n).replace('.',','),pl=(n,m)=>n+' '+m+(n>1?'s':'');
+const clesC=()=>{const a=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(P+'collec/'))a.push(k.slice(P.length))}return a};
+const collec=id=>lire('collec/'+id),setCollec=(id,v)=>{try{ecrire('collec/'+id,v);fire();return true}catch{toast('La mémoire du navigateur est pleine ou bloquée.')}};
+const idSerie=nom=>'b'+(sansArt(nom).replace(/\W/g,'').slice(0,34)||'x'+[...nom].reduce((a,c)=>(a*31+c.codePointAt(0))%1e9,7));
+const aLui=(b,s)=>!b.auteur||!s[4]||s[4].split(' ').some(m=>plat(b.auteur).includes(m)),bouts=t=>new Set([t,...t.split(/ \/ | : /)].map(plat));
+// une série prête à afficher : liste fixe de l'appli + tomes ajoutés ou corrigés ici (titre null : numéro retiré)
+function serieDe(id,c){const s=SE.find(s=>s[0]===id),m=new Map((s?.[5]||[]).map(e=>[+e[0],e]));for(const e of c?.l||[])e[1]===null?m.delete(+e[0]):m.set(+e[0],e);
+  return[id,c?.nom||s?.[1]||'',s?.[2]||'bd',c?.aut??s?.[3]??'',s?.[4]||c?.am||'',[...m.values()].sort((a,b)=>a[0]-b[0])]}
+const aMoi=b=>b.bib||'cl'.includes(b.etat||'?');
+function tomes(s,B=livres(),poss={}){
   const nom=plat(s[1]),M=B.filter(b=>aLui(b,s)).map(b=>({b,p:bouts(b.title),n:plat(b.title).startsWith(nom)?+(/(?:tome|n°)\s*(\d+)/i.exec(b.title)||[])[1]||0:0}));
-  return s[5].map(e=>{const T=[e[1],...e.slice(3)].map(plat),l=M.filter(m=>m.n?m.n===e[0]:T.some(t=>m.p.has(t)&&(m.b.auteur||t.length>11))).map(m=>m.b);
-    return{n:e[0],t:e[1],y:e[2],b:l.find(b=>b.bib||'cl'.includes(b.etat||'?'))||l[0]||null}}).map(x=>({...x,e:x.b&&(x.b.bib||'cl'.includes(x.b.etat||'?'))?'ok':x.b?.ap||x.y>new Date().getFullYear()?'p':'m'}));
+  return s[5].map(e=>{const T=[e[1],...e.slice(3)].map(plat).filter(Boolean),l=M.filter(m=>m.n?m.n===e[0]:T.some(t=>m.p.has(t)&&(m.b.auteur||t.length>11))).map(m=>m.b);
+    const b=l.find(aMoi)||l[0]||null,p=poss[e[0]],ok=p&&!(b&&aMoi(b)&&b.added>p[1])?!!p[0]:!!b&&!!aMoi(b);
+    return{n:e[0],t:e[1]||'Tome '+nT(e[0]),y:e[2],b,e:ok?'ok':b?.ap||e[2]>new Date().getFullYear()?'p':'m'}});
 }
-const mesCol=()=>{const B=livres(),ex=ecartes();return SE.filter(s=>!ex.has('col-'+s[0])).map(s=>({s,l:tomes(s,B)})).map(c=>({...c,ok:c.l.filter(x=>x.e==='ok').length,m:c.l.filter(x=>x.e==='m')})).filter(c=>c.ok).sort((a,b)=>(a.s[2]!=='bd')-(b.s[2]!=='bd')||b.ok-a.ok)};
+const mesCol=(B=livres())=>clesC().map(k=>{const id=k.slice(7),c=collec(id),s=serieDe(id,c);return bilan({id,c,s,l:tomes(s,B,c.poss)})}).sort((a,b)=>cmp(titreF(a.s[1]),titreF(b.s[1])));
+const bilan=c=>({...c,ok:c.l.filter(x=>x.e==='ok').length,m:c.l.filter(x=>x.e==='m'),n:c.l.filter(x=>x.e!=='p').length});
+const etatC=c=>c.m.length?pl(c.m.length,'manquant'):c.l.some(x=>x.e==='p')?'À jour':'Complète';
 V.colL=()=>{
-  const C=mesCol();st.co??=new Set(C.slice(0,1).map(c=>c.s[0]));
-  const ligne=(x,s)=>`<li><span class="num">${nT(x.n)}</span><span><b>${esc(x.t)}</b>${x.y?` <span class="mut">${x.y}</span>`:''}${x.b?'<br><span class="mut">Dans votre liste, à lire</span>':''}</span><button data-a="colplus" data-id="${s[0]}" data-v="${x.n}" aria-label="On a ${esc(x.t)}">On l'a</button></li>`;
-  return`<div class="bar"><h2>Collections</h2></div>`+(C.length?`<p class="mut">Les numéros qui vous manquent, d'après les livres de votre liste.</p>`+C.map(({s,l,ok,m})=>{const o=st.co.has(s[0]),P=l.filter(x=>x.e==='p'),n=l.length-P.length;
-    return`<section class="col" id="col-${s[0]}"><button class="colh" data-a="colo" data-id="${s[0]}" aria-expanded="${o}"><span><b>${esc(s[1])}</b><span class="mut">${esc(s[3])}</span></span><span class="st">${ok} sur ${n}<br>${m.length?`${m.length} manquant${m.length>1?'s':''}`:P.length?'À jour':'Complète'}</span></button><div class="jau"><i style="width:${Math.round(ok/n*100)}%"></i></div>${o?`${m.length?`<h3>Il vous manque</h3><ol class="man">${m.map(x=>ligne(x,s)).join('')}</ol><button data-a="colcop" data-id="${s[0]}">Copier la liste des manquants</button>`:'<p>Vous les avez tous.</p>'}${P.length?`<h3>À paraître</h3><ol class="man">${P.map(x=>`<li><span class="num">${nT(x.n)}</span><span><b>${esc(x.t)}</b>${x.y?` <span class="mut">prévu en ${x.y}</span>`:''}</span></li>`).join('')}</ol>`:''}<h3>Vous avez</h3><ol class="man">${l.filter(x=>x.e==='ok').map(x=>`<li><span class="num">${nT(x.n)}</span><button class="link" data-a="livre" data-id="${esc(x.b.id)}">${esc(x.t)}</button></li>`).join('')}</ol><button class="link" data-a="non" data-id="col-${s[0]}">Ne plus suivre cette collection</button>`:''}</section>`}).join(''):empty('Aucune collection','Ajoutez un livre d’une série, par exemple un Astérix, et les numéros manquants apparaîtront ici.'));
+  const B=livres(),C=mesCol(B),ici=new Set(C.map(c=>c.id));st.co??=new Set();
+  const R=SE.filter(s=>!ici.has(s[0])).map(s=>bilan({id:s[0],s,l:tomes(s,B)})).filter(c=>c.ok).sort((a,b)=>b.ok-a.ok);
+  const vueC=c=>{const{id,s,l,ok,m,n}=c,tous=(st.cv??={})[id]??!ok,A=l.filter(x=>x.e==='p');
+    return`<div class="seg" role="group" aria-label="Afficher"><button data-a="cvue" data-id="${id}" data-v="" aria-pressed="${!tous}">Manquants (${m.length})</button><button data-a="cvue" data-id="${id}" data-v="1" aria-pressed="${!!tous}">Toute la série (${l.length})</button></div>`
+    +(tous?`<p class="mut">Touchez un numéro pour dire si vous l'avez.</p><ol class="man">${l.map(x=>`<li><button class="tome" data-a="ctome" data-id="${id}" data-v="${x.n}" aria-pressed="${x.e==='ok'}"><span class="num">${nT(x.n)}</span><b>${esc(x.t)}</b><span class="st">${x.e==='ok'?"On l'a":x.e==='p'?'À paraître':'Il manque'}</span></button></li>`).join('')}</ol>${m.length>1?`<button data-a="ctout" data-id="${id}">On les a tous</button>`:''}`
+      :m.length?`<ol class="man">${m.map(x=>`<li><span class="num">${nT(x.n)}</span><span><b>${esc(x.t)}</b>${x.y?` <span class="mut">${x.y}</span>`:''}</span><button data-a="ctome" data-id="${id}" data-v="${x.n}" aria-label="On a ${esc(x.t)}">On l'a</button></li>`).join('')}</ol><button data-a="colcop" data-id="${id}">Copier la liste des manquants</button>`:'<p>Il ne vous manque aucun numéro.</p>')
+    +(A.length&&!tous?`<h3>À paraître</h3><ol class="man">${A.map(x=>`<li><span class="num">${nT(x.n)}</span><span><b>${esc(x.t)}</b>${x.y?` <span class="mut">${x.y}</span>`:''}</span></li>`).join('')}</ol>`:'')
+    +`<details data-k="c${id}"${st.lu?.['c'+id]?' open':''}><summary>Modifier la collection</summary><button data-a="cmaj" data-id="${id}"${st.cm===id?' disabled':''}>${st.cm===id?'Recherche en cours…':'Chercher de nouveaux tomes'}</button><div class="set"><label>Numéro<input id="cn-${id}" type="number" inputmode="numeric" min="1" max="999"></label><label>Titre<input id="ct-${id}" maxlength="150"></label></div><button data-a="cfixe" data-id="${id}">Ajouter ou corriger ce numéro</button><button data-a="cote" data-id="${id}">Retirer ce numéro</button><button class="link" data-a="cdel" data-id="${id}">Supprimer cette collection</button></details>`};
+  return`<div class="bar"><h2>Collections</h2></div><form id="fcol" class="set"><label>Nom de la série de livres ou de BD<input id="qcol" maxlength="80" required enterkeyhint="search" placeholder="Thorgal, Tintin…"></label><button class="main">Ajouter une série</button></form>`
+  +(C.map(c=>{const o=st.co.has(c.id);return`<section class="col" id="col-${c.id}"><button class="colh" data-a="colo" data-id="${c.id}" aria-expanded="${o}"><span><b>${esc(c.s[1])}</b><span class="mut">${esc(c.s[3])}</span></span><span class="st">${c.ok} sur ${c.n}<br>${etatC(c)}</span></button><div class="jau"><i style="width:${c.n?Math.round(c.ok/c.n*100):0}%"></i></div>${o?vueC(c):''}</section>`}).join('')||empty('Aucune collection','Ajoutez une série ci-dessus : les numéros qui vous manquent s’afficheront ici.'))
+  +(R.length?`<h3>Séries repérées dans vos livres</h3><ol class="man rep">${R.map(c=>`<li><span><b>${esc(c.s[1])}</b><br><span class="mut">${c.ok} sur ${c.n}</span></span><button data-a="cfix" data-id="${c.id}" aria-label="Ajouter la collection ${esc(c.s[1])}">Ajouter</button></li>`).join('')}</ol>`:'');
 };
-// couverture d'un tome ajouté depuis une collection : cherchée une fois dans Open Library
-async function couvTome(id,t,s){
-  try{const f=await fetch('https://openlibrary.org/search.json?lang=fr&limit=8&fields=title,author_name,cover_i,editions,editions.title,editions.cover_i,editions.language&q='+encodeURIComponent(t+' '+s[4].split(' ')[0]));if(!f.ok)return;
-    for(const d of(await f.json()).docs){const e=d.editions?.docs?.[0],c=e?.language?.includes('fre')&&plat(e.title).includes(plat(t))&&e.cover_i||plat(d.title)===plat(t)&&d.cover_i;
-      if(c>0&&s[4].split(' ').some(m=>plat((d.author_name||[]).join()).includes(m))){if(livre(id)&&!livre(id).img)majLivre(id,{img:couvOL(c)});return}}}catch{}
+// dans quelle collection se trouve un livre ?
+const colDe=(id,C)=>C.find(c=>c.l.some(x=>x.b?.id===id));
+function blocCol(b){const c=colDe(b.id,mesCol());
+  if(!c)return`<button class="main" data-a="cliv">Ajouter à la collection</button>`;
+  const x=c.l.find(x=>x.b?.id===b.id);return`<div class="col dansc"><p><b>Collection ${esc(c.s[1])}, n° ${nT(x.n)}</b><br>${c.ok} sur ${c.n}, ${etatC(c).toLowerCase()}</p><button class="main" data-a="cvoir" data-id="${c.id}">Voir les manquants</button></div>`}
+function ouvreCol(id,tous){close();st.tab='livres';(st.co??=new Set()).add(id);(st.cv??={})[id]=tous;st.sub.livres='colL';render();document.getElementById('col-'+id)?.scrollIntoView({block:'start'})}
+function creeCol(id,v,b){ // b : livre d'où vient la demande
+  if(collec(id)){ouvreCol(id);return toast('Cette collection est déjà suivie.')}
+  if(!setCollec(id,{poss:{},added:Date.now(),...v}))return;
+  const c=mesCol().find(c=>c.id===id),trou=b&&!c.l.some(x=>x.b?.id===b.id);ouvreCol(id,!c.ok||trou);
+  toast(trou?`Collection ajoutée. Touchez le numéro de « ${b.title} » dans la liste.`:`${c.s[1]} : ${c.ok?`${c.ok} sur ${c.n}, ${etatC(c).toLowerCase()}`:'touchez les numéros que vous avez'}`)
+}
+async function chercheCol(q,b){ // recherche une série : listes de l'appli, puis BnF
+  close();const k=sansArt(q),moi=st.cs={q,b,f:SE.filter(s=>{const n=sansArt(s[1]);return n===k||k.length>3&&n.includes(k)}),l:null,p:''};fenCol();openDlg();
+  const maj=()=>{if(st.cs===moi)fenCol()};
+  if(moi.f.some(s=>sansArt(s[1])===k)){moi.l=[];return maj()}
+  try{moi.l=await chercheSerie(q,(f,n)=>{moi.p=n>1?`${f} sur ${n}`:'';maj()})}catch{moi.l=[];moi.err=1}
+  maj();
+}
+function fenCol(){
+  const f=st.cs,car=(nom,aut,L,a,i,sur)=>`<div class="col cand"><b>${esc(nom)}</b><p class="mut">${esc(aut)}</p><p><b>${pl(L.length,'tome')}</b> : ${esc(L.slice(0,4).map(e=>e[0]+'. '+(e[1]||'sans titre')).join(' ; '))}${L.length>4?'…':''}</p>${sur?'<p class="mut">Liste à vérifier : le catalogue mélange plusieurs éditions.</p>':''}<button class="main" data-a="${a}" data-id="${i}">Ajouter cette collection</button></div>`;
+  $('dc').innerHTML=tete('Ajouter une série',f.q)+`<div class="db">${f.f.map(s=>car(s[1],s[3],s[5],'cfix',s[0])).join('')}${f.l?f.l.map((s,i)=>car(s.nom,s.aut,s.L,'cbnf',i,s.sur<s.L.length*.9)).join(''):`<p role="status">Recherche à la Bibliothèque nationale${f.p?', '+f.p:''}… Cela peut prendre une minute.</p>`}${f.err?'<p>Le catalogue ne répond pas. Réessayez plus tard, ou créez la liste vous-même.</p>':f.l&&!f.l.length&&!f.f.length?"<p>Aucune série trouvée sous ce nom.</p>":''}${f.l?`<details><summary>Ce n'est pas la bonne série</summary><div class="set"><label>Nom de la série<input id="cnom" maxlength="80" value="${esc(f.q)}"></label><button data-a="cautre">Chercher ce nom</button><label>Nombre de tomes<input id="cnb" type="number" inputmode="numeric" min="1" max="300"></label><button data-a="cmain">Créer la liste moi-même</button></div></details>`:''}</div>`;
+}
+function fenNom(b,S,att){ // le livre n'est dans aucune liste connue : de quelle série ?
+  $('dc').innerHTML=tete('De quelle série ?',b.title)+`<div class="db">${att?'<p role="status">Recherche de la série…</p>':S.map(s=>`<button class="main" data-a="cnomme" data-v="${esc(s)}">${esc(s)}</button>`).join('')}<div class="set"><label>${S.length?'Ou un autre nom':'Nom de la série'}<input id="cnom" maxlength="80"></label><button data-a="cautre">Chercher ce nom</button></div></div>`;
 }
 const tete=(h,p)=>`<div class="dh"><div><h2>${esc(h)}</h2>${p?`<p>${esc(p)}</p>`:''}</div><button data-a="close">Fermer</button></div>`;
 const seg=v=>`<div class="seg" role="group" aria-label="État du livre">${ETL.map(([k,l])=>`<button data-a="letat" data-v="${k}" aria-pressed="${k===v}">${l}</button>`).join('')}</div>`;
 function ficheLivre(){
   const id=st.livre,b=livre(id),y=$('dlg').scrollTop;
-  $('dc').innerHTML=tete(b.title,[b.auteur,b.year].filter(Boolean).join(' · '))+`<div class="db">${imgL(b)?`<img class="couv" src="${esc(imgL(b))}" alt="">`:''}<button data-a="photo">${imgL(b)?'Changer la couverture avec une photo':'Prendre la couverture en photo'}</button><input type="file" id="fphoto" accept="image/*" hidden>${seg(etatL(b))}${b.ap?`<p>${b.sortie?'Ce livre '+esc(quand(b))+'.':"Pas encore de date annoncée."}</p>${b.vu?.length?`<p><b>Éditions repérées :</b><br>${b.vu.map(x=>`<a href="https://openlibrary.org${esc(x.k)}" target="_blank" rel="noopener">${esc(x.t)}</a>`).join('<br>')}</p>${b.vuok?'':`<button data-a="lvuok">Ce n'est pas notre édition</button>`}`:''}<a class="link" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent([b.title,b.ed,'date de sortie'].filter(Boolean).join(' '))}">Chercher la date de sortie</a><div class="set"><label>Date de sortie<input type="date" id="lsort" value="${esc(b.sortie||'')}"></label></div>`:''}<div class="set"><label>Édition<input id="led" maxlength="120" placeholder="Éditeur, illustrateur" value="${esc(b.ed||'')}"></label></div><div class="set"><label>Pour qui<select id="lwho">${whoOpts(b.who)}</select></label><label>Note<select id="lrate">${opt('','Aucune',b.rating||'')}${[5,4,3,2,1].map(n=>opt(n,n+' sur 5',b.rating)).join('')}</select></label></div>${b.desc?b.fr?`<p>${esc(b.desc)}</p>`:bloc('l'+id,b.desc):''}<button class="link" data-a="ldel">Supprimer de la liste</button></div>`;
+  $('dc').innerHTML=tete(b.title,[b.auteur,b.year].filter(Boolean).join(' · '))+`<div class="db">${imgL(b)?`<img class="couv" src="${esc(imgL(b))}" alt="">`:''}<button data-a="photo">${imgL(b)?'Changer la couverture avec une photo':'Prendre la couverture en photo'}</button><input type="file" id="fphoto" accept="image/*" hidden>${seg(etatL(b))}${blocCol({id,...b})}${b.ap?`<p>${b.sortie?'Ce livre '+esc(quand(b))+'.':"Pas encore de date annoncée."}</p>${b.vu?.length?`<p><b>Éditions repérées :</b><br>${b.vu.map(x=>`<a href="https://openlibrary.org${esc(x.k)}" target="_blank" rel="noopener">${esc(x.t)}</a>`).join('<br>')}</p>${b.vuok?'':`<button data-a="lvuok">Ce n'est pas notre édition</button>`}`:''}<a class="link" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent([b.title,b.ed,'date de sortie'].filter(Boolean).join(' '))}">Chercher la date de sortie</a><div class="set"><label>Date de sortie<input type="date" id="lsort" value="${esc(b.sortie||'')}"></label></div>`:''}<div class="set"><label>Édition<input id="led" maxlength="120" placeholder="Éditeur, illustrateur" value="${esc(b.ed||'')}"></label></div><div class="set"><label>Pour qui<select id="lwho">${whoOpts(b.who)}</select></label><label>Note<select id="lrate">${opt('','Aucune',b.rating||'')}${[5,4,3,2,1].map(n=>opt(n,n+' sur 5',b.rating)).join('')}</select></label></div>${b.desc?b.fr?`<p>${esc(b.desc)}</p>`:bloc('l'+id,b.desc):''}<button class="link" data-a="ldel">Supprimer de la liste</button></div>`;
   if(!$('dlg').open)openDlg();$('dlg').scrollTop=y;trads();
 }
 async function chercheLivre(q){
@@ -587,11 +626,11 @@ function render(){
   $('nav').innerHTML=TABS.map(([k,l])=>`<button data-a="tab" data-k="${k}"${st.tab===k?' aria-current="page"':''}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>${l}</button>`).join('');
   $('fadd').hidden=!['serie','film'].includes(st.tab);$('q').placeholder=st.tab==='film'?'Ajouter un film':'Ajouter une série';
   if(!loaded)return;
-  const f=document.activeElement?.id,nj=$('njeu')?.value,ql=$('qlivre')?.value;
+  const f=document.activeElement?.id,nj=$('njeu')?.value,ql=$('qlivre')?.value,cx=[...document.querySelectorAll('#qcol,.col input')].filter(i=>i.value).map(i=>[i.id,i.value]);
   $('view').innerHTML=`<nav class="sub" aria-label="Dans cette rubrique">${SUBS[st.tab].map(([k,l])=>`<button data-a="sub" data-k="${k}"${vue()===k?' aria-current="page"':''}>${l}</button>`).join('')}</nav>`+V[vue()](all().filter(mine));
   if(st.tab==='film')chercheSuites();
   if(st.tab==='film')affiches([...Object.values(NX).map(x=>x.n?.wiki),...DV.map(d=>d.wiki),...all().map(t=>!t.img&&t.wiki),...(vue()==='idF'?FI.map(f=>f[4]):[])]);if(vue()==='listeL')guetter();if(vue()==='idL')memeAuteur(auteursTop(livres().filter(b=>mine(b)&&!b.ap)));
-  if(nj&&$('njeu'))$('njeu').value=nj;if(ql&&$('qlivre'))$('qlivre').value=ql;
+  if(nj&&$('njeu'))$('njeu').value=nj;if(ql&&$('qlivre'))$('qlivre').value=ql;for(const[i,v]of cx)if($(i))$(i).value=v;
   if(st.act)vueActeur();
   else if(st.open){get(st.open)?detail():close()}
   else if(st.livre){livre(st.livre)?ficheLivre():close()}
@@ -613,7 +652,7 @@ function detail(){
   <div class="bar"><button data-a="drop">${t.dropped?'Reprendre':'Abandonner'}</button>${!film&&tvid(t)&&!t.fixed?`<button data-a="one"${busy?' disabled':''}>${busy==='check'?'Mise à jour…':'Mettre à jour la fiche'}</button>`:''}<button class="link" data-a="del" id="ddel">Supprimer de la liste</button></div></div>`;
   if(!$('dlg').open)openDlg();$('dlg').scrollTop=y;trads();casting();if(cx&&ck===$('cast')?.dataset.k){const c=document.querySelector('#cast .cast');if(c)c.scrollLeft=cx}
 }
-function close(){st.act=null;st.open=null;st.livre=null;st.lv=null;st.found=null;st.names=0;if($('dlg').open)$('dlg').close()}
+function close(){st.act=null;st.open=null;st.livre=null;st.lv=null;st.cs=null;st.found=null;st.names=0;if($('dlg').open)$('dlg').close()}
 
 // --- TVmaze : 20 appels / 10 s au plus, donc un appel toutes les 550 ms
 let dernier=0;
@@ -691,7 +730,7 @@ async function check(list,auto){
 // --- sauvegarde
 const jours=()=>{const d=+localStorage.getItem('suivi-sauve');return d?Math.floor((Date.now()-d)/864e5):null};
 function sauver(){
-  const f=new File([JSON.stringify({app:'suivi',version:1,date:today(),names,non:non(),coll:coll(),livres:Object.fromEntries(livres().map(({id,...d})=>[id,d])),titles:Object.fromEntries(all().map(({id,...d})=>[id,d]))})],`collection-${today()}.json`,{type:'application/json'});
+  const f=new File([JSON.stringify({app:'suivi',version:1,date:today(),names,non:non(),coll:coll(),collec:Object.fromEntries(clesC().map(k=>[k.slice(7),lire(k)])),livres:Object.fromEntries(livres().map(({id,...d})=>[id,d])),titles:Object.fromEntries(all().map(({id,...d})=>[id,d]))})],`collection-${today()}.json`,{type:'application/json'});
   const ok=()=>{try{localStorage.setItem('suivi-sauve',Date.now())}catch{}toast('Sauvegarde créée')};
   if(/iPhone|iPad|Android/.test(navigator.userAgent)&&navigator.canShare?.({files:[f]}))return navigator.share({files:[f]}).then(ok,()=>{});
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);ok();
@@ -703,6 +742,7 @@ async function importer(file){
   try{for(const[k,t]of T)ecrire('titles/'+k,{...t,seasons:(Array.isArray(t.seasons)?t.seasons:[]).map(s=>({n:+s.n,count:Math.min(2000,+s.count||0),start:isD(s.start),dates:Array.isArray(s.dates)?s.dates.map(isD):[]})),watched:Object.fromEntries(Object.entries(t.watched||{}).map(([n,e])=>[+n,(Array.isArray(e)?e:[]).map(Number)]))});
     if(Array.isArray(j.non))ecrire('settings/non',j.non.filter(x=>Number.isInteger(x)||/^[\w-]{1,60}$/.test(x)).slice(0,2000));
     for(const[k,b]of Object.entries(j.livres||{}))if(/^\w{1,40}$/.test(k)&&b&&typeof b.title==='string')ecrire('livres/'+k,b);
+    for(const[k,c]of Object.entries(j.collec||{}))if(/^\w{1,40}$/.test(k)&&c&&typeof c.nom==='string')ecrire('collec/'+k,{...c,poss:c.poss||{}});
     if(j.coll&&typeof j.coll==='object'){const c=coll(),ok=k=>/^[\w-]{1,40}$/.test(k),n=Date.now();for(const[k,v]of Object.entries(j.coll.poss||{}))if(ok(k)&&Array.isArray(v))c.poss[k]=[v[0]?1:0,n];for(const[k,g]of Object.entries(j.coll.plus||{}))if(ok(k)&&Array.isArray(g)&&typeof g[0]==='string')c.plus[k]=[g[0].slice(0,120),g[1]==='a'?'a':'j',n,g[3]?1:0];ecrire('settings/coll',c)}
     if(j.jeux?.etat){const c=coll();for(const k in j.jeux.etat)if(/^[\w-]{1,40}$/.test(k))c.poss[k==='smg'||k==='smg2'?'smg12':k]=[1,Date.now()];ecrire('settings/coll',c)}
     if(j.names)ecrire('settings/names',{a:String(j.names.a).slice(0,30),b:String(j.names.b).slice(0,30)})}
@@ -726,16 +766,17 @@ function fusion(p,l,d){ // l = ici, d = commun ; à égalité, le commun gagne
   const t=Math.max(l.t,d.t),n=l.t>d.t?l:d;
   if(!l.d||!d.d)return n;
   if(p==='settings/coll')return{t,d:{poss:parId(l.d.poss,d.d.poss,1),plus:parId(l.d.plus,d.d.plus,2)}};
+  if(p.startsWith('collec/'))return{t,d:{...n.d,poss:parId(l.d.poss,d.d.poss,1)}};
   if(p.startsWith('titles/')){const v=(l.d.last||0)>(d.d.last||0)?l.d:d.d;return{t,d:{...n.d,watched:v.watched,seen:v.seen,last:v.last}}}
   return n;
 }
 const canon=v=>JSON.stringify(v??null,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort((a,b)=>a[0]<b[0]?-1:1)):x);
-const CLE=/^(titles\/[\w-]{1,80}|livres\/\w{1,40}|settings\/(names|non|coll))$/;
+const CLE=/^(titles\/[\w-]{1,80}|livres\/\w{1,40}|collec\/\w{1,40}|settings\/(names|non|coll))$/;
 async function sync(c,nouveau=!cfg()){
   for(let essai=0;;essai++){
     let f=null;try{f=await gh(c,'/contents/donnees.json')}catch(e){if(e.s!==404)throw e}
     const D=f?JSON.parse(de64(f.content)).k:{},ici={};
-    for(const p of new Set([...cles(),...clesL(),...Object.keys(META),'settings/names','settings/non','settings/coll']))if(CLE.test(p)){const d=lire(p),t=META[p];if(d||t)ici[p]={t:f&&nouveau?0:t||1,d}}
+    for(const p of new Set([...cles(),...clesL(),...clesC(),...Object.keys(META),'settings/names','settings/non','settings/coll']))if(CLE.test(p)){const d=lire(p),t=META[p];if(d||t)ici[p]={t:f&&nouveau?0:t||1,d}}
     const K={};let envoyer=!f,change=0;
     for(const p of new Set([...Object.keys(D),...Object.keys(ici)])){if(!CLE.test(p)){K[p]=D[p];continue} // donnée d'une version plus récente : on la garde telle quelle
       
@@ -791,11 +832,27 @@ const A={
   pickf(b){st.found.film=st.found.films[+b.dataset.id];found()},
   addf(b){create({...st.found.film,type:'film',fr:true,platform:null,ended:false,manual:true,release:null,news:null,seasons:[]},$('nwho').value,'',b.dataset.v)},
   colo(b){const k=b.dataset.id;st.co.has(k)?st.co.delete(k):st.co.add(k);render()},
-  colplus(b){const s=SE.find(s=>s[0]===b.dataset.id),x=tomes(s).find(x=>x.n===+b.dataset.v);if(!x||x.e==='ok')return;
-    if(x.b){const l=x.b;majLivre(l.id,mettre('b'));return toast(x.t+" : on l'a",()=>majLivre(l.id,{etat:l.etat||'',bib:l.bib||0,ap:l.ap||0}))}
-    const id='s'+s[0]+'_'+String(x.n).replace('.','_');if(!setLivre(id,{title:x.t,auteur:s[0]==='asterix'?'Goscinny et Uderzo':s[3],year:x.y||null,img:null,who:'ens',...mettre('b'),rating:null,desc:null,added:Date.now()}))return;
-    couvTome(id,x.t,s);toast(x.t+" : on l'a",()=>{localStorage.removeItem(P+'livres/'+id);noter('livres/'+id,Date.now());plan();fire()})},
-  async colcop(b){const s=SE.find(s=>s[0]===b.dataset.id),m=tomes(s).filter(x=>x.e==='m');try{await navigator.clipboard.writeText(`${s[1]}, il nous manque :\n`+m.map(x=>`n° ${nT(x.n)} ${x.t}`).join('\n'));toast('Liste copiée')}catch{toast("La copie n'a pas marché sur cet appareil.")}},
+  cvue(b){st.cv[b.dataset.id]=!!b.dataset.v;render()},
+  ctome(b){const id=b.dataset.id,n=b.dataset.v,c=collec(id),x=tomes(serieDe(id,c),livres(),c.poss).find(x=>x.n===+n);if(!x)return;const v=x.e==='ok'?0:1,av=(st.cv??={})[id];st.cv[id]=av??!mesCol().find(c=>c.id===id).ok;
+    const met=v=>{const c=collec(id);if(c)setCollec(id,{...c,poss:{...c.poss,[n]:[v,Date.now()]}})};met(v);toast(v?x.t+" : on l'a":x.t+' : il manque',()=>met(1-v))},
+  ctout(b){const id=b.dataset.id,c=collec(id),t=Date.now(),P={...c.poss};for(const x of tomes(serieDe(id,c),livres(),c.poss))if(x.e==='m')P[x.n]=[1,t];st.cv[id]=true;const av=c.poss;setCollec(id,{...c,poss:P});
+    toast('Tous cochés. Touchez ceux qui manquent.',()=>{const c=collec(id),t=Date.now(),R={...c.poss};for(const n in P)if(P[n][1]===c.poss[n]?.[1]&&av[n]!==P[n])R[n]=[av[n]?.[0]||0,t];setCollec(id,{...c,poss:R})})},
+  cfix(b){creeCol(b.dataset.id,{nom:SE.find(s=>s[0]===b.dataset.id)[1]},st.cs?.b)},
+  cbnf(b){const s=st.cs.l[+b.dataset.id];creeCol(idSerie(s.nom),{nom:s.nom,aut:s.aut,am:s.am,l:s.L},st.cs.b)},
+  cmain(){const nom=$('cnom').value.trim(),n=Math.min(300,Math.floor(+$('cnb').value));if(!nom||!(n>0))return toast('Indiquez le nom et le nombre de tomes.');creeCol(idSerie(nom),{nom,aut:'',am:'',l:Array.from({length:n},(_,i)=>[i+1,'',null])},st.cs?.b)},
+  cautre(){const q=$('cnom').value.trim();if(q)chercheCol(q,st.cs?.b)},
+  cnomme(b){chercheCol(b.dataset.v,st.cs?.b)},
+  cvoir(b){ouvreCol(b.dataset.id,false)},
+  async cliv(){const id=st.livre,b={id,...livre(id)},s=SE.find(s=>tomes(s,[b]).some(x=>x.b));if(s)return creeCol(s[0],{nom:s[1]},b);
+    st.livre=null;const moi=st.cs={q:b.title,b};fenNom(b,[],1);let S=[];try{S=await serieDuLivre(b.title.replace(/\s*[,:(]?\s*tome\s*\d+.*$/i,''),b.auteur)}catch{}if(st.cs===moi&&!$('cnom')?.value)fenNom(b,S)},
+  async cmaj(b){const id=b.dataset.id,s=serieDe(id,collec(id)),max=Math.max(0,...s[5].map(e=>e[0]));if(st.cm)return;st.cm=id;render();
+    try{const k=sansArt(s[1]),R=(await chercheSerie(s[1])).find(x=>sansArt(x.nom)===k),N=(R?.L||[]).filter(e=>e[0]>max&&e[0]<=max+10&&e[1]);const c=collec(id);if(c&&N.length)setCollec(id,{...c,l:[...(c.l||[]),...N]});
+      toast(N.length?`${pl(N.length,'nouveau tome').replace('nouveau tomes','nouveaux tomes')} : ${N.map(e=>e[0]+'. '+e[1]).join(' ; ')}`:'Aucun nouveau tome dans le catalogue.')}catch{toast('Le catalogue ne répond pas. Réessayez plus tard.')}
+    st.cm=null;render()},
+  cfixe(b){const id=b.dataset.id,n=+$('cn-'+id).value,t=$('ct-'+id).value.trim(),c=collec(id);if(!(n>0&&n<1000)||!t)return toast('Indiquez le numéro et le titre.');const o=serieDe(id,c)[5].find(e=>+e[0]===n);setCollec(id,{...c,l:[...(c.l||[]).filter(e=>+e[0]!==n),[n,t,o?.[2]||null]]});toast(`N° ${n} : ${t}`,()=>setCollec(id,{...collec(id),l:c.l}))},
+  cote(b){const id=b.dataset.id,n=+$('cn-'+id).value,c=collec(id);if(!serieDe(id,c)[5].some(e=>+e[0]===n))return toast('Indiquez un numéro de la liste.');setCollec(id,{...c,l:[...(c.l||[]).filter(e=>+e[0]!==n),[n,null]]});toast(`N° ${n} retiré`,()=>setCollec(id,{...collec(id),l:c.l}))},
+  cdel(b){const id=b.dataset.id,c=collec(id);localStorage.removeItem(P+'collec/'+id);noter('collec/'+id,Date.now());plan();fire();toast(serieDe(id,c)[1]+' : collection supprimée',()=>setCollec(id,c))},
+  async colcop(b){const c=mesCol().find(c=>c.id===b.dataset.id);try{await navigator.clipboard.writeText(`${c.s[1]}, il nous manque :\n`+c.m.map(x=>`n° ${nT(x.n)} ${x.t}`).join('\n'));toast('Liste copiée')}catch{toast("La copie n'a pas marché sur cet appareil.")}},
   plusaut(){st.naut=(st.naut||6)+6;render()},
   ldel(b){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmer la suppression';return}const id=st.livre,o=livre(id);close();localStorage.removeItem(P+'livres/'+id);noter('livres/'+id,Date.now());plan();fire();toast(o.title+' supprimé',()=>setLivre(id,o))},
   ladd(b){const t=$('lti').value.trim();if(!t)return toast('Indiquez un titre.');const x=st.lv.b,id=x?x.ol:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -876,8 +933,8 @@ A.ac=b=>{const x=acL[+b.dataset.id];if(!x)return;const v=x.t,k=x.l||x.n&&!raw.ha
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b)});
 document.addEventListener('change',e=>{const v=e.target.value;switch(e.target.id){case'mty':$('mfilm').hidden=v!=='film';$('mserie').hidden=v==='film';break;case'fimp':if(e.target.files[0])importer(e.target.files[0]);break;case'fwho':st.who=v;render();break;case'fphoto':if(e.target.files[0])phPrendre(e.target.files[0]);break;case'ftri':st.tri=v;try{localStorage.setItem('suivi-tri',v)}catch{}render();break;case'fla':st.la=v;render();break;case'fle':st.le=v;render();break;case'lsort':majLivre(st.livre,{sortie:v||null});break;case'led':majLivre(st.livre,{ed:v.trim()||null});break;case'lwho':majLivre(st.livre,{who:v});break;case'lrate':majLivre(st.livre,{rating:+v||null});break;case'fjs':st.js=v;render();break;case'fje':st.je=v;render();break;case'fsg':st.sg=v;st.nsug=0;render();break;case'fst':st.flt=v;render();break;case'dwho':save(st.open,{who:v});break;case'drate':save(st.open,{rating:+v||null})}});
 $('fadd').addEventListener('submit',e=>{e.preventDefault();acFerme();const q=$('q').value.trim();if(q)st.tab==='film'?chercheFilm(q):search(q);else $('q').focus()});
-document.addEventListener('submit',e=>{if(e.target.id==='flivre'){e.preventDefault();acFerme();const q=$('qlivre').value.trim();if(q)chercheLivre(q);return}if(e.target.id!=='fjeu')return;e.preventDefault();const t=$('njeu').value.trim(),k=e.target.dataset.k;if(!t)return;const c=coll(),id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);st.je='';st.js='';$('njeu').value='';c.plus[id]=[t,k,Date.now(),0];c.poss[id]=[1,Date.now()];setColl(c);toast(t+' ajouté à la collection')});
-$('dlg').addEventListener('cancel',()=>{st.open=null;st.livre=null;st.lv=null;st.found=null});
+document.addEventListener('submit',e=>{if(e.target.id==='fcol'){e.preventDefault();const q=$('qcol').value.trim();if(q){$('qcol').value='';chercheCol(q)}return}if(e.target.id==='flivre'){e.preventDefault();acFerme();const q=$('qlivre').value.trim();if(q)chercheLivre(q);return}if(e.target.id!=='fjeu')return;e.preventDefault();const t=$('njeu').value.trim(),k=e.target.dataset.k;if(!t)return;const c=coll(),id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);st.je='';st.js='';$('njeu').value='';c.plus[id]=[t,k,Date.now(),0];c.poss[id]=[1,Date.now()];setColl(c);toast(t+' ajouté à la collection')});
+$('dlg').addEventListener('cancel',()=>{st.open=null;st.livre=null;st.lv=null;st.cs=null;st.found=null});
 $('bset').addEventListener('click',()=>{st.open=null;st.found=null;const j=jours();$('dc').innerHTML=`<div class="dh"><h2>Réglages</h2><button data-a="close">Fermer</button></div><div class="db"><h3>Qui regarde ?</h3><div class="set"><label>Première personne<input id="na" maxlength="30" value="${esc(names.a)}"></label><label>Deuxième personne<input id="nb" maxlength="30" value="${esc(names.b)}"></label></div><button data-a="snames">Enregistrer les prénoms</button><h3>Partage entre deux téléphones</h3>${cfg()?`<p>${esc(syErr||'Actif'+(syLe?', synchronisé à '+new Date(syLe).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'')+'.')}</p><div class="bar"><button class="main" data-a="syn">Synchroniser</button><button data-a="code">Copier le code pour l'autre téléphone</button></div><textarea id="scode" readonly hidden rows="4" aria-label="Code de partage"></textarea><button class="link" data-a="stop">Arrêter le partage ici</button>`:`<p>Toute la liste (séries, films, jeux, amiibo, livres) devient commune. Sur le deuxième téléphone, collez seulement le code copié depuis le premier.</p><div class="set"><label>Dépôt GitHub privé<input id="sdep" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc((location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]:'compte')+'/nos-series-donnees')}"></label><label>Jeton GitHub ou code de partage<input id="sjet" type="password" autocomplete="off"></label></div><button class="main" data-a="part">Activer le partage</button>`}<h3>Sauvegarde</h3><p>${cfg()?'Une sauvegarde reste utile en cas de problème.':'Votre liste est enregistrée seulement sur cet appareil.'} ${j===null?'Aucune sauvegarde pour le moment.':j?`Dernière sauvegarde il y a ${j} jour${j>1?'s':''}.`:"Dernière sauvegarde aujourd'hui."}</p><button class="main" data-a="sauver">Créer une sauvegarde</button><div class="set"><label>Importer une sauvegarde (remplace les titres identiques)<input id="fimp" type="file" accept=".json,application/json" style="padding:9px"></label></div></div>`;openDlg()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!st.found)render();synchro().then(auto)}});
 const auto=()=>{if(Date.now()-(+localStorage.getItem('suivi-maj')||0)>12*36e5)check(all().filter(watchable),true)};
