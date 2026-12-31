@@ -691,6 +691,11 @@ try{
   synchro().then(auto);
   if(raw.size&&(jours()===null||jours()>30))setTimeout(()=>toast('Pensez à créer une sauvegarde dans Réglages'),1500);
 }catch(e){$('net').hidden=false;$('netp').textContent="Le navigateur bloque l'enregistrement. Désactivez la navigation privée."}
-navigator.serviceWorker?.register('sw.js').catch(()=>{});
+// nouvelle version : cherchée au retour dans l'appli, puis rechargée dès qu'aucune fiche ni saisie n'est ouverte
+if(navigator.serviceWorker){const sw=navigator.serviceWorker;let avant=!!sw.controller,neuf=0;
+  const recharger=()=>{if(neuf&&!$('dlg').open&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||''))location.reload()};
+  sw.addEventListener('controllerchange',()=>{if(avant){neuf=1;recharger()}avant=true});
+  $('dlg').addEventListener('close',()=>setTimeout(recharger,300));
+  sw.register('sw.js',{updateViaCache:'none'}).then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden){r.update().catch(()=>{});recharger()}})).catch(()=>{})}
 }
 </script></body></html>
