@@ -99,6 +99,7 @@ footer{padding-block:0 90px}main{padding-bottom:40px!important}
 a{color:var(--act)}
 #toast span{flex:1 1 0;min-width:0}#toast button{flex:none}
 .abc{display:flex;flex-wrap:wrap;gap:4px}.abc button{min-width:44px;padding:0 6px}.gr{font-size:24px;border-bottom:2px solid var(--line);scroll-margin-top:10px}
+.att{display:grid;gap:8px}.att .res{display:block}.db .seg+p{margin-top:4px}[data-a=close]{flex:none}
 </style></head><body>
 <header><div class="in">
 <div class="top"><h1>Notre collection</h1><button id="bset" type="button" style="background:none;color:#fff;border-color:#ffffff88">Réglages</button></div>
@@ -266,7 +267,7 @@ function gouts(L){
   const W={},B={};for(const t of L)if(tvid(t)&&t.type!=='film'&&(nSeen(t)||t.dropped))W[tvid(t)]=poids(t);
   const plus=(th,v)=>{for(const c of th||'')B[LT[c]]=(B[LT[c]]||0)+v};
   for(const t of L)if(t.type==='film'&&(t.seen||t.dropped))plus(FI.find(f=>f[0]===t.id)?.[5],t.dropped?-1:t.rating?NOTE[t.rating]:.8);
-  for(const b of livres().filter(mine))plus(LI.find(l=>l[0]===b.id)?.[5]||AU[b.auteur],b.rating?NOTE[b.rating]:b.etat==='l'?.8:b.etat||b.bib?.3:.15);
+  for(const b of livres().filter(mine))if(!b.ap)plus(LI.find(l=>l[0]===b.id)?.[5]||AU[b.auteur],b.rating?NOTE[b.rating]:b.etat==='l'?.8:b.etat||b.bib?.3:.15);
   const G={};for(const k of new Set([...Object.keys(TH),...Object.keys(B)])){const v=(TH[k]||[]).reduce((a,i)=>a+(W[i]||0),0)+(B[k]||0);if(v)G[k]=Math.sign(v)*Math.sqrt(Math.abs(v))}
   const noter=(K,l)=>K.reduce((a,k)=>a+(G[k]||0),0)/Math.sqrt(K.length||1)+1.2*l.reduce((a,i)=>a+(W[i]||0),0);
   return{W,G,noter,note:x=>noter(Object.keys(TH).filter(k=>TH[k].includes(x[0])),x[6]),lettres:(c,l)=>noter([...c].map(k=>LT[k]),l)};
@@ -297,7 +298,7 @@ async function memeAuteur(N){
 }
 const couvOL=c=>c?`https://covers.openlibrary.org/b/id/${+c}-M.jpg`:null;
 V.idL=L=>{
-  const A=all(),P=gouts(L),ex=ecartes(),B=livres(),M=B.filter(mine),ids=new Set(B.map(b=>b.id)),T=new Set(B.flatMap(b=>b.title.split(/ \/ | : /).concat(b.title).map(plat))),top=auteursTop(M),n=st.nsug||12;
+  const A=all(),P=gouts(L),ex=ecartes(),B=livres(),M=B.filter(mine),ids=new Set(B.map(b=>b.id)),T=new Set(B.flatMap(b=>b.title.split(/ \/ | : /).concat(b.title).map(plat))),top=auteursTop(M.filter(b=>!b.ap)),n=st.nsug||12;
   const libre=(id,t)=>!ex.has(id)&&!ids.has(id)&&!t.split(/ \/ | : | - /).concat(t).some(x=>T.has(plat(x))),bt=[['slivre','À lire','',1],['slivre','Déjà lu','l'],['slivre',"On l'a",'b']],pris=new Set();
   const D=top.map(a=>(OLC[a]?.l||[]).filter(x=>{const k=plat(x[1]);return libre(x[0],x[1])&&!pris.has(k)&&pris.add(k)}).slice(0,4).map(x=>{const nb=M.filter(b=>b.auteur===a).length;OLM.set(x[0],{title:x[1],auteur:a,year:x[2],img:couvOL(x[3]),desc:null});return{id:x[0],o:{title:x[1],img:couvOL(x[3])},t:x[1],m:[a,x[2]].filter(Boolean).join(' · '),q:`Vous avez ${nb} livre${nb>1?'s':''} de ${a}`,b:bt}}));
   const R1=[0,1,2,3].flatMap(i=>D.map(d=>d[i]).filter(Boolean)); // un livre par auteur, à tour de rôle
@@ -336,7 +337,7 @@ function idColl(am){
 }
 V.idJ=()=>idColl(false);V.idA=()=>idColl(true);
 // --- livres : une fiche par livre (livres/<id>), recherche dans Open Library
-const ETL=[['','À lire'],['c','En cours'],['l','Lu'],['b',"On l'a"]],etatL=b=>b.etat||(b.bib?'b':''),mettre=v=>v==='b'?{etat:'',bib:1}:v?{etat:v}:{etat:'',bib:0};
+const ETL=[['','À lire'],['c','En cours'],['l','Lu'],['b',"On l'a"],['p','À paraître']],etatL=b=>b.ap?'p':b.etat||(b.bib?'b':''),mettre=v=>v==='p'?{etat:'',bib:0,ap:1}:v==='b'?{etat:'',bib:1,ap:0}:v?{etat:v,ap:0}:{etat:'',bib:0,ap:0};
 const clesL=()=>{const a=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(P+'livres/'))a.push(k.slice(P.length))}return a};
 const livre=id=>lire('livres/'+id);
 const livres=()=>clesL().map(k=>({id:k.slice(7),...lire(k)})).sort((a,b)=>String(a.auteur||'zzz').localeCompare(String(b.auteur||'zzz'),'fr')||String(a.title).localeCompare(String(b.title),'fr'));
@@ -370,21 +371,39 @@ const nomF=a=>{const m=String(a||'').split(' et ')[0].split(' ').pop();return m.
 const titreF=t=>String(t).replace(/^(les?|la|une?|des)\s+|^l['’]\s*/i,'');
 const init=x=>{const c=plat(x)[0]||'';return/[a-z]/.test(c)?c.toUpperCase():'#'};
 const cmp=(a,b)=>a.localeCompare(b,'fr',{numeric:true,ignorePunctuation:true});
-const TRI={a:['Par auteur',(a,b)=>!a.auteur-!b.auteur||cmp(nomF(a.auteur),nomF(b.auteur))||cmp(a.auteur||'',b.auteur||'')||cmp(titreF(a.title),titreF(b.title)),b=>b.auteur?init(nomF(b.auteur)):'?'],t:['Par titre, de A à Z',(a,b)=>cmp(titreF(a.title),titreF(b.title)),b=>init(titreF(b.title))],e:['Par état',(a,b)=>ORD[etatL(a)]-ORD[etatL(b)]||cmp(titreF(a.title),titreF(b.title)),b=>ETL.find(e=>e[0]===etatL(b))[1]],r:['Ajouts récents',(a,b)=>(b.added||0)-(a.added||0),()=>'']},ORD={c:0,'':1,b:2,l:3};
+const TRI={a:['Par auteur',(a,b)=>!a.auteur-!b.auteur||cmp(nomF(a.auteur),nomF(b.auteur))||cmp(a.auteur||'',b.auteur||'')||(a.tome||0)-(b.tome||0)||cmp(titreF(a.title),titreF(b.title)),b=>b.auteur?init(nomF(b.auteur)):'?'],t:['Par titre, de A à Z',(a,b)=>cmp(titreF(a.title),titreF(b.title)),b=>init(titreF(b.title))],e:['Par état',(a,b)=>ORD[etatL(a)]-ORD[etatL(b)]||cmp(titreF(a.title),titreF(b.title)),b=>ETL.find(e=>e[0]===etatL(b))[1]],r:['Ajouts récents',(a,b)=>(b.added||0)-(a.added||0),()=>'']},ORD={c:0,'':1,b:2,l:3,p:4};
+// livres à paraître : date saisie à la main, et éditions repérées dans Open Library (une vérification par semaine)
+const quand=b=>b.sortie?(b.sortie<=today()?'sorti le ':'sort le ')+fmt(b.sortie):'date non annoncée';
+const attendus=T=>{const l=T.filter(b=>b.ap).sort((a,b)=>(a.sortie||'9').localeCompare(b.sortie||'9')||cmp(String(a.tome||''),String(b.tome||''))||cmp(a.title,b.title));
+  return l.length&&!st.la&&!st.le?`<h3>À paraître</h3><div class="att">${l.map(b=>`<button class="res" data-a="livre" data-id="${esc(b.id)}"><span><b>${esc(b.title)}</b><br><span class="mut">${esc([b.tome&&'Tome '+b.tome,quand(b)].filter(Boolean).join(' · '))}</span>${b.vu?.length&&!b.vuok?`<br><b class="st">Nouvelle édition repérée, à vérifier</b>`:''}</span></button>`).join('')}</div>`:''};
+let guetEn;
+async function guetter(){
+  if(guetEn||!navigator.onLine)return;guetEn=1;
+  let g;try{g=JSON.parse(localStorage.getItem('suivi-guet'))||{}}catch{g={}}
+  for(const b of livres().filter(b=>b.ap&&/^OL\d+W$/.test(b.id)&&Date.now()-(g[b.id]||0)>6048e5))try{
+    const f=await fetch(`https://openlibrary.org/works/${b.id}/editions.json?limit=1000`);if(!f.ok)throw 0;
+    const l=(await f.json()).entries||[],an=+String(b.depuis||today()).slice(0,4),mots=(b.guet||'').split(' ').filter(Boolean),deja=new Set((b.vu||[]).map(x=>x.k));
+    const n=l.filter(e=>{const a=+(/\d{4}/.exec(e.publish_date||'')||[0])[0],t=plat([e.title,e.subtitle,e.edition_name,e.by_statement,...(e.publishers||[]),...(e.contributions||[])].join(' '));return a>=an&&!deja.has(e.key)&&(!mots.length||mots.some(m=>t.includes(m)))})
+      .map(e=>({k:e.key,t:[e.title,(e.publishers||[])[0],e.publish_date].filter(Boolean).join(', ').slice(0,200)}));
+    g[b.id]=Date.now();localStorage.setItem('suivi-guet',JSON.stringify(g));
+    if(n.length)majLivre(b.id,{vu:[...(b.vu||[]),...n].slice(-8),vuok:0});
+  }catch{break}
+  guetEn=0;
+}
 V.listeL=()=>{
   st.tri??=localStorage.getItem('suivi-tri');if(!TRI[st.tri])st.tri='a';
-  const T=livres().filter(mine),AT=[...new Set(T.map(b=>b.auteur).filter(Boolean))].sort((a,b)=>cmp(nomF(a),nomF(b))||cmp(a,b)),M=T.filter(b=>(!st.le||etatL(b)===(st.le==='a'?'':st.le))&&(!st.la||b.auteur===st.la)),n=T.filter(b=>b.etat==='l').length;
+  const T=livres().filter(mine),AT=[...new Set(T.map(b=>b.auteur).filter(Boolean))].sort((a,b)=>cmp(nomF(a),nomF(b))||cmp(a,b)),M=T.filter(b=>(!st.le||etatL(b)===(st.le==='a'?'':st.le))&&(!st.la||b.auteur===st.la)),n=T.filter(b=>b.etat==='l').length,TP=T.filter(b=>!b.ap).length;
   const[,f,g]=TRI[st.tri],G=new Map();M.sort(f);for(const b of M){const k=g(b);G.has(k)?G.get(k).push(b):G.set(k,[b])}
   const L=[...G.keys()],cle=k=>k==='?'?'q':k==='#'?'n':k;
-  return`<div class="bar"><h2>Livres</h2><div><select id="ftri" aria-label="Classement">${Object.entries(TRI).map(([k,x])=>opt(k,x[0],st.tri)).join('')}</select>${whoSel()}<select id="fle" aria-label="État du livre">${opt('','Tous les états',st.le||'')}${opt('a','À lire',st.le||'')}${opt('c','En cours',st.le||'')}${opt('l','Lu',st.le||'')}${opt('b',"On l'a",st.le||'')}</select>${AT.length>1?`<select id="fla" aria-label="Auteur">${opt('','Tous les auteurs',st.la||'')}${AT.map(x=>opt(x,x,st.la||'')).join('')}</select>`:''}</div></div><form id="flivre" class="set"><label>Titre ou auteur du livre<input id="qlivre" maxlength="120" required enterkeyhint="search"></label><button class="main">Chercher un livre</button></form>`
-  +(T.length?`<p><b>${T.length} livre${T.length>1?'s':''}, dont ${n} lu${n>1?'s':''}</b></p>`:'')
-  +(M.length?(L.length>3&&'at'.includes(st.tri)?`<div class="abc" role="group" aria-label="Aller à la lettre">${L.map(k=>`<button data-a="lettre" data-v="${cle(k)}"${k==='?'?' aria-label="Sans auteur"':''}>${k}</button>`).join('')}</div>`:'')+[...G].map(([k,l])=>`${k?`<h3 class="gr" id="gr-${esc(cle(k))}">${k==='?'?'Sans auteur':esc(k)}</h3>`:''}<div class="coll">${l.map(b=>`<div><button class="it" data-a="livre" data-id="${esc(b.id)}"><span class="vis">${couv(b)}</span><b>${esc(b.title)}</b><span class="mut">${esc(b.auteur||'')}</span><span class="mut">${esc(who(b.who))}${b.rating?`, note ${b.rating}/5`:''}</span><span class="st">${ETL.find(e=>e[0]===etatL(b))[1]}</span></button>${etatL(b)==='b'?`<button class="link" data-a="lvite" data-id="${esc(b.id)}">Marquer lu</button>`:''}</div>`).join('')}</div>`).join(''):empty(T.length?'Aucun livre avec ces filtres':'Aucun livre',T.length?'Changez les filtres ci-dessus.':'Cherchez un titre ou un auteur juste au-dessus.'));
+  return`<div class="bar"><h2>Livres</h2><div><select id="ftri" aria-label="Classement">${Object.entries(TRI).map(([k,x])=>opt(k,x[0],st.tri)).join('')}</select>${whoSel()}<select id="fle" aria-label="État du livre">${opt('','Tous les états',st.le||'')}${opt('a','À lire',st.le||'')}${opt('c','En cours',st.le||'')}${opt('l','Lu',st.le||'')}${opt('b',"On l'a",st.le||'')}${opt('p','À paraître',st.le||'')}</select>${AT.length>1?`<select id="fla" aria-label="Auteur">${opt('','Tous les auteurs',st.la||'')}${AT.map(x=>opt(x,x,st.la||'')).join('')}</select>`:''}</div></div><form id="flivre" class="set"><label>Titre ou auteur du livre<input id="qlivre" maxlength="120" required enterkeyhint="search"></label><button class="main">Chercher un livre</button></form>`
+  +attendus(T)+(TP?`<p><b>${TP} livre${TP>1?'s':''}, dont ${n} lu${n>1?'s':''}</b></p>`:'')
+  +(M.length?(L.length>3&&'at'.includes(st.tri)?`<div class="abc" role="group" aria-label="Aller à la lettre">${L.map(k=>`<button data-a="lettre" data-v="${cle(k)}"${k==='?'?' aria-label="Sans auteur"':''}>${k}</button>`).join('')}</div>`:'')+[...G].map(([k,l])=>`${k?`<h3 class="gr" id="gr-${esc(cle(k))}">${k==='?'?'Sans auteur':esc(k)}</h3>`:''}<div class="coll">${l.map(b=>`<div><button class="it" data-a="livre" data-id="${esc(b.id)}"><span class="vis">${couv(b)}</span><b>${esc(b.title)}</b><span class="mut">${esc(b.auteur||'')}</span>${b.ed?`<span class="mut">${esc(b.ed)}</span>`:''}<span class="mut">${b.ap?esc(quand(b))+'<br>':''}${esc(who(b.who))}${b.rating?`, note ${b.rating}/5`:''}</span><span class="st">${ETL.find(e=>e[0]===etatL(b))[1]}</span></button>${etatL(b)==='b'?`<button class="link" data-a="lvite" data-id="${esc(b.id)}">Marquer lu</button>`:''}</div>`).join('')}</div>`).join(''):empty(T.length?'Aucun livre avec ces filtres':'Aucun livre',T.length?'Changez les filtres ci-dessus.':'Cherchez un titre ou un auteur juste au-dessus.'));
 };
 const tete=(h,p)=>`<div class="dh"><div><h2>${esc(h)}</h2>${p?`<p>${esc(p)}</p>`:''}</div><button data-a="close">Fermer</button></div>`;
 const seg=v=>`<div class="seg" role="group" aria-label="État du livre">${ETL.map(([k,l])=>`<button data-a="letat" data-v="${k}" aria-pressed="${k===v}">${l}</button>`).join('')}</div>`;
 function ficheLivre(){
   const id=st.livre,b=livre(id),y=$('dlg').scrollTop;
-  $('dc').innerHTML=tete(b.title,[b.auteur,b.year].filter(Boolean).join(' · '))+`<div class="db">${imgL(b)?`<img class="couv" src="${esc(imgL(b))}" alt="">`:''}<button data-a="photo">${imgL(b)?'Changer la couverture avec une photo':'Prendre la couverture en photo'}</button><input type="file" id="fphoto" accept="image/*" hidden>${seg(etatL(b))}<div class="set"><label>Pour qui<select id="lwho">${whoOpts(b.who)}</select></label><label>Note<select id="lrate">${opt('','Aucune',b.rating||'')}${[5,4,3,2,1].map(n=>opt(n,n+' sur 5',b.rating)).join('')}</select></label></div>${b.desc?b.fr?`<p>${esc(b.desc)}</p>`:bloc('l'+id,b.desc):''}<button class="link" data-a="ldel">Supprimer de la liste</button></div>`;
+  $('dc').innerHTML=tete(b.title,[b.auteur,b.year].filter(Boolean).join(' · '))+`<div class="db">${imgL(b)?`<img class="couv" src="${esc(imgL(b))}" alt="">`:''}<button data-a="photo">${imgL(b)?'Changer la couverture avec une photo':'Prendre la couverture en photo'}</button><input type="file" id="fphoto" accept="image/*" hidden>${seg(etatL(b))}${b.ap?`<p>${b.sortie?'Ce livre '+esc(quand(b))+'.':"Pas encore de date annoncée."}</p>${b.vu?.length?`<p><b>Éditions repérées :</b><br>${b.vu.map(x=>`<a href="https://openlibrary.org${esc(x.k)}" target="_blank" rel="noopener">${esc(x.t)}</a>`).join('<br>')}</p>${b.vuok?'':`<button data-a="lvuok">Ce n'est pas notre édition</button>`}`:''}<a class="link" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent([b.title,b.ed,'date de sortie'].filter(Boolean).join(' '))}">Chercher la date de sortie</a><div class="set"><label>Date de sortie<input type="date" id="lsort" value="${esc(b.sortie||'')}"></label></div>`:''}<div class="set"><label>Édition<input id="led" maxlength="120" placeholder="Éditeur, illustrateur" value="${esc(b.ed||'')}"></label></div><div class="set"><label>Pour qui<select id="lwho">${whoOpts(b.who)}</select></label><label>Note<select id="lrate">${opt('','Aucune',b.rating||'')}${[5,4,3,2,1].map(n=>opt(n,n+' sur 5',b.rating)).join('')}</select></label></div>${b.desc?b.fr?`<p>${esc(b.desc)}</p>`:bloc('l'+id,b.desc):''}<button class="link" data-a="ldel">Supprimer de la liste</button></div>`;
   if(!$('dlg').open)openDlg();$('dlg').scrollTop=y;trads();
 }
 async function chercheLivre(q){
@@ -432,7 +451,7 @@ function render(){
   if(!loaded)return;
   const f=document.activeElement?.id,nj=$('njeu')?.value,ql=$('qlivre')?.value;
   $('view').innerHTML=`<nav class="sub" aria-label="Dans cette rubrique">${SUBS[st.tab].map(([k,l])=>`<button data-a="sub" data-k="${k}"${vue()===k?' aria-current="page"':''}>${l}</button>`).join('')}</nav>`+V[vue()](all().filter(mine));
-  if(st.tab==='film')affiches([...all().map(t=>!t.img&&t.wiki),...(vue()==='idF'?FI.map(f=>f[4]):[])]);if(vue()==='idL')memeAuteur(auteursTop(livres().filter(mine)));
+  if(st.tab==='film')affiches([...all().map(t=>!t.img&&t.wiki),...(vue()==='idF'?FI.map(f=>f[4]):[])]);if(vue()==='listeL')guetter();if(vue()==='idL')memeAuteur(auteursTop(livres().filter(b=>mine(b)&&!b.ap)));
   if(nj&&$('njeu'))$('njeu').value=nj;if(ql&&$('qlivre'))$('qlivre').value=ql;
   if(st.open){get(st.open)?detail():close()}
   else if(st.livre){livre(st.livre)?ficheLivre():close()}
@@ -618,7 +637,8 @@ const A={
   vo(b){const d=b.parentElement,o=b.dataset.o;d.firstElementChild.textContent=o?TRAD[d.dataset.k]||'':d.dataset.en;b.dataset.o=o?'':1;b.textContent=o?'Voir le texte original':'Voir la traduction'},
   livre(b){st.open=null;st.found=null;st.lv=null;st.livre=b.dataset.id;ficheLivre();$('dlg').scrollTop=0},
   lpick(b){st.lv.b=st.lv.l[+b.dataset.id];ajoutLivre()},lmain(){st.lv.b=null;ajoutLivre()},
-  letat(b){const id=st.livre,l=livre(id),v=b.dataset.v;if(etatL(l)===v)return;majLivre(id,mettre(v));toast(l.title+' : '+ETL.find(e=>e[0]===v)[1],()=>majLivre(id,{etat:l.etat||'',bib:l.bib||0}))},
+  letat(b){const id=st.livre,l=livre(id),v=b.dataset.v;if(etatL(l)===v)return;majLivre(id,mettre(v));toast(l.title+' : '+ETL.find(e=>e[0]===v)[1],()=>majLivre(id,{etat:l.etat||'',bib:l.bib||0,ap:l.ap||0}))},
+  lvuok(){majLivre(st.livre,{vuok:1})},
   photo(){$('fphoto').click()},lettre(b){document.getElementById('gr-'+b.dataset.v)?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},
   lvite(b){const id=b.dataset.id,l=livre(id);majLivre(id,{etat:'l'});toast(l.title+' lu',()=>majLivre(id,{etat:l.etat||''}))},
   slivre(b){const id=b.dataset.id,x=LI.find(l=>l[0]===id),o=x?{title:x[1],auteur:x[2],year:x[3],img:couvOL(x[4]),desc:x[7],fr:true}:OLM.get(id);if(o&&setLivre(id,{...o,...mettre(b.dataset.v),who:st.who||'ens',rating:null,added:Date.now()}))toast(o.title+' ajouté',()=>{localStorage.removeItem(P+'livres/'+id);noter('livres/'+id,Date.now());plan();fire()})},
@@ -652,7 +672,7 @@ const A={
   async snames(b){const v={a:$('na').value.trim()||'Personne 1',b:$('nb').value.trim()||'Personne 2'};b.disabled=true;try{await db.doc('settings/names').set(v);names=v;close();render()}catch(e){b.disabled=false;toast('Prénoms non enregistrés.')}}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b)});
-document.addEventListener('change',e=>{const v=e.target.value;switch(e.target.id){case'mty':$('mfilm').hidden=v!=='film';$('mserie').hidden=v==='film';break;case'fimp':if(e.target.files[0])importer(e.target.files[0]);break;case'fwho':st.who=v;render();break;case'fphoto':if(e.target.files[0])phPrendre(e.target.files[0]);break;case'ftri':st.tri=v;try{localStorage.setItem('suivi-tri',v)}catch{}render();break;case'fla':st.la=v;render();break;case'fle':st.le=v;render();break;case'lwho':majLivre(st.livre,{who:v});break;case'lrate':majLivre(st.livre,{rating:+v||null});break;case'fjs':st.js=v;render();break;case'fje':st.je=v;render();break;case'fst':st.flt=v;render();break;case'dwho':save(st.open,{who:v});break;case'drate':save(st.open,{rating:+v||null})}});
+document.addEventListener('change',e=>{const v=e.target.value;switch(e.target.id){case'mty':$('mfilm').hidden=v!=='film';$('mserie').hidden=v==='film';break;case'fimp':if(e.target.files[0])importer(e.target.files[0]);break;case'fwho':st.who=v;render();break;case'fphoto':if(e.target.files[0])phPrendre(e.target.files[0]);break;case'ftri':st.tri=v;try{localStorage.setItem('suivi-tri',v)}catch{}render();break;case'fla':st.la=v;render();break;case'fle':st.le=v;render();break;case'lsort':majLivre(st.livre,{sortie:v||null});break;case'led':majLivre(st.livre,{ed:v.trim()||null});break;case'lwho':majLivre(st.livre,{who:v});break;case'lrate':majLivre(st.livre,{rating:+v||null});break;case'fjs':st.js=v;render();break;case'fje':st.je=v;render();break;case'fst':st.flt=v;render();break;case'dwho':save(st.open,{who:v});break;case'drate':save(st.open,{rating:+v||null})}});
 $('fadd').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(q)st.tab==='film'?chercheFilm(q):search(q);else $('q').focus()});
 document.addEventListener('submit',e=>{if(e.target.id==='flivre'){e.preventDefault();const q=$('qlivre').value.trim();if(q)chercheLivre(q);return}if(e.target.id!=='fjeu')return;e.preventDefault();const t=$('njeu').value.trim(),k=e.target.dataset.k;if(!t)return;const c=coll(),id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);st.je='';st.js='';$('njeu').value='';c.plus[id]=[t,k,Date.now(),0];c.poss[id]=[1,Date.now()];setColl(c);toast(t+' ajouté à la collection')});
 $('dlg').addEventListener('cancel',()=>{st.open=null;st.livre=null;st.lv=null;st.found=null});
