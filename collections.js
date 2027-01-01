@@ -86,7 +86,7 @@ async function livresAuteur(q,avance){
   await Promise.all([0,1,2,3].map(async()=>{while(D.length){const d=D.shift();R.push(...(await lis(d)).l);avance?.(++f,tot)}}));
   const N=new Map();for(const r of R){const k=uni(r.a)+'|'+r.d;if(!N.has(k))N.set(k,[]);N.get(k).push(r)} // homonymes séparés par la date de naissance
   const G=[...N.values()].sort((a,b)=>b.length-a.length),P=G.filter(l=>l[0].d);
-  for(const l of G)if(!l[0].d){const m=P.find(m=>uni(m[0].a)===uni(l[0].a));m?m.push(...l):P.push(l)}
+  for(const l of G)if(!l[0].d){const m=P.find(m=>uni(m[0].a)===uni(l[0].a));const c=m&&new Set(m.map(r=>cleT(r.t)));m?m.push(...l.filter(r=>c.has(cleT(r.t)))):P.push(l)} // sans date de naissance : souvent un homonyme, on ne garde que les titres déjà connus
   const an=new Date().getFullYear();
   return P.map(l=>{const m=new Map();for(const r of l){const k=cleT(r.t);if(!m.has(k))m.set(k,{t:r.t,y:r.y,v:0,T:new Map()});const o=m.get(k);o.v++;o.T.set(r.t,(o.T.get(r.t)||0)+1);if(r.y&&(!o.y||r.y<o.y))o.y=r.y}
     // auteur très réédité : un titre vu une seule fois est souvent un recueil ou une variante, sauf s'il est récent
